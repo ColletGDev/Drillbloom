@@ -1,0 +1,396 @@
+// Oyun məntiqi: qazıcı, yanacaq, yük, səviyyə, satış, soba, kvota. DOM-dan asılı deyil.
+(function (DQ) {
+  'use strict';
+  const { M, W, SURF, CPM, SOLID, HARDNESS, ORES, ITEMS } = DQ;
+  const DT = 1 / 60;
+
+  function newState() {
+    const up = {};
+    for (const k in DQ.UPGRADES) up[k] = 0;
+    return {
+      v: 1, money: 0, lv: 0, xp: 0, up,
+      store: {}, cargo: {}, keep: {}, smelt: {},
+      layer: 0, maxLayer: 0, quota: {}, quotaDone: false, won: false,
+      seed: (Math.random() * 0x7fffffff) | 0,
+      play: 0, fuel: 32, hull: 60, px: DQ.HOME_X, py: SURF - 9, tut: 0,
+      stats: { deep: 0, dug: 0, earned: 0 }, last: 0,
+    };
+  }
+
+  class Game {
+    constructor(state, world) {
+      this.s = state || newState();
+      this.world = world || DQ.World.generate(this.s.layer, this.s.seed, this.isOpen(this.s.layer));
+      this.events = [];
+      this.bits = [];       // yerə tökülən filiz parçaları
+      this.vx = 0; this.vy = 0;
+      this.face = Math.PI / 2;
+      this.dig = 0;         // 0..1 qazma səsi/titrəməsi üçün
+      this.digHard = 0;
+      this.inWater = 0; this.inLava = 0;
+      this.fullWarn = 0; this.lowWarn = false; this.bedWarn = 0;
+      this.smeltT = 0;
+      this.recalc();
+      this.docked = this.s.py < SURF - 1;
+      this.reveal();
+    }
+
+    recalc() { this.st = DQ.stats(this.s.up, this.s.lv); }
+    emit(type, a, b, c) { if (this.events.length < 400) this.events.push({ type, a, b, c }); }
+    isOpen(layer) { return layer < this.s.maxLayer || this.s.quotaDone; }
+
+    get depth() { return Math.max(0, (this.s.py + this.st.radius - SURF) / CPM); }
+    get cargoCount() { let n = 0; for (const k in this.s.cargo) n += this.s.cargo[k]; return n; }
+
+    // input: { x, y } uzunluğu 0..1
+    update(input) {
+      const s = this.s, st = this.st, w = this.world;
+      s.play += DT;
+      let ix = input.x, iy = input.y;
+      const mag = Math.min(1, Math.hypot(ix, iy));
+      const active = mag > 0.08;
+
+      this.scanFluids();
+      const empty = s.fuel <= 0;
+      let speed = st.speed * (empty ? 0.55 : 1);
+      if (this.inLava) speed *= 0.55; else if (this.inWater) speed *= 0.75;
+      if (this.docked) speed *= 1.35;
+      const k = Math.min(1, DT * 14);
+      this.vx += ((active ? ix * speed : 0) - this.vx) * k;
+      this.vy += ((active ? iy * speed : 0) - this.vy) * k;
+
+      this.dig *= 0.86;
+      if (active) {
+        const target = Math.atan2(iy, ix);
+        let d = target - this.face;
+        d = Math.atan2(Math.sin(d), Math.cos(d));
+        this.face += d * Math.min(1, DT * 16);
+        this.drillCells(ix / mag, iy / mag, empty);
+      }
+      this.move(this.vx * DT, this.vy * DT);
+
+      const wasDocked = this.docked;
+      this.docked = s.py < SURF - 1;
+      if (this.docked) {
+        if (!wasDocked) this.dock();
+        s.fuel = Math.min(st.fuel, s.fuel + st.fuel * DT * 0.9);
+        s.hull = Math.min(st.hull, s.hull + st.hull * DT * 0.6);
+        this.lowWarn = false;
+      } else {
+        s.fuel = Math.max(0, s.fuel - DT * (active ? 1 + this.dig * 0.35 : 0.15));
+        if (!this.lowWarn && s.fuel < st.fuel * 0.3) { this.lowWarn = true; this.emit('lowfuel'); }
+        if (this.inLava) {
+          s.hull -= DT * 26 * (1 - st.heat) * Math.min(1, this.inLava / 8);
+          if (s.hull <= 0) { this.home('dead'); return; }
+        }
+        if (this.depth + DQ.layerOffset(s.layer) > s.stats.deep) s.stats.deep = this.depth + DQ.layerOffset(s.layer);
+      }
+
+      this.updateBits();
+      this.furnace(DT);
+      this.fullWarn -= DT; this.bedWarn -= DT;
+      this.reveal();
+      w.step(s.py - 120, s.py + 120);
+      while (w.reactions.length) { const y = w.reactions.pop(), x = w.reactions.pop(); this.emit('steam', x, y); }
+
+      // Dibi deşdi: növbəti qat
+      if (s.py > w.H - 7) this.goLayer(s.layer + 1);
+    }
+
+    scanFluids() {
+      const { px, py } = this.s, R = this.st.radius - 0.8, c = this.world.c, H = this.world.H;
+      let wa = 0, la = 0;
+      for (let y = Math.max(0, Math.floor(py - R)); y <= Math.min(H - 1, py + R); y++) {
+        for (let x = Math.floor(px - R); x <= px + R; x++) {
+          const m = c[y * W + x];
+          if (m === M.WATER) wa++; else if (m === M.LAVA) la++;
+        }
+      }
+      this.inWater = wa > 8 ? wa : 0;
+      this.inLava = la;
+    }
+
+    drillCells(dx, dy, empty) {
+      const s = this.s, w = this.world, c = w.c, R = this.st.radius + 1.2;
+      const power = this.st.power * (empty ? 0.3 : 1) * 0.42 / w.layer.hard;
+      let broke = 0, touch = 0, hardest = 0, bed = false;
+      for (let y = Math.max(0, Math.floor(s.py - R)); y <= Math.min(w.H - 1, s.py + R); y++) {
+        for (let x = Math.max(0, Math.floor(s.px - R)); x <= Math.min(W - 1, s.px + R); x++) {
+          const ox = x + 0.5 - s.px, oy = y + 0.5 - s.py;
+          if (ox * ox + oy * oy > R * R || ox * dx + oy * dy < -0.5) continue;
+          const i = y * W + x, m = c[i];
+          if (!SOLID[m]) continue;
+          touch++;
+          if (m === M.BEDROCK) { if (y >= w.H - DQ.FLOOR) bed = true; hardest = 9; continue; }
+          const h = HARDNESS[m];
+          if (h > hardest) hardest = h;
+          // Aşağı hədd var ki, zəif qazma da heç vaxt tam ilişib qalmasın
+          if (Math.random() < Math.max(0.012, power / h)) { this.breakCell(x, y, i, m, dx, dy); broke++; }
+        }
+      }
+      if (touch) { this.dig = Math.min(1, this.dig + 0.25); this.digHard = hardest; }
+      if (bed && this.bedWarn <= 0) { this.bedWarn = 4; this.emit('sealed'); }
+      if (touch && !broke && Math.random() < 0.3) this.emit('spark', s.px + dx * R, s.py + dy * R);
+    }
+
+    breakCell(x, y, i, m, dx, dy) {
+      const s = this.s;
+      this.world.c[i] = M.AIR;
+      s.stats.dug++;
+      if (m >= M.ORE) {
+        const ore = m - M.ORE;
+        this.addXp(ORES[ore].xp);
+        this.bits.push({
+          x: x + 0.5, y: y + 0.5, ore, rest: false, age: 0,
+          vx: (Math.random() - 0.5) * 26 - dx * 10, vy: (Math.random() - 0.5) * 26 - dy * 10 - 6,
+        });
+        if (this.bits.length > 900) this.bits.shift();
+      } else {
+        this.addXp(0.04 * HARDNESS[m] * this.world.layer.hard);
+        if (Math.random() < 0.22) this.emit('debris', x, y, m);
+      }
+    }
+
+    addXp(v) {
+      const s = this.s;
+      s.xp += v;
+      while (s.xp >= DQ.xpNeed(s.lv)) {
+        s.xp -= DQ.xpNeed(s.lv);
+        s.lv++;
+        this.recalc();
+        this.emit('level', s.lv);
+      }
+    }
+
+    // Yalnız hərəkət istiqamətindəki xanalar yolu bağlayır: üstünə daş/obsidian düşsə də ilişmir
+    blocked(nx, ny, ax, ay) {
+      const w = this.world, R = this.st.radius - 0.6;
+      if (nx < R + 1 || nx > W - R - 1) return true;
+      for (let y = Math.floor(ny - R); y <= ny + R; y++) for (let x = Math.floor(nx - R); x <= nx + R; x++) {
+        const ox = x + 0.5 - nx, oy = y + 0.5 - ny;
+        if (ox * ox + oy * oy > R * R || ox * ax + oy * ay <= 0.4) continue;
+        if (SOLID[w.get(x, y)]) return true;
+      }
+      return false;
+    }
+
+    move(mx, my) {
+      const s = this.s, n = Math.max(1, Math.ceil(Math.max(Math.abs(mx), Math.abs(my)) / 0.4));
+      for (let k = 0; k < n; k++) {
+        if (mx) { if (!this.blocked(s.px + mx / n, s.py, Math.sign(mx), 0)) s.px += mx / n; else this.vx *= 0.6; }
+        if (my) { if (!this.blocked(s.px, s.py + my / n, 0, Math.sign(my))) s.py += my / n; else this.vy *= 0.6; }
+      }
+      if (s.py < SURF - 42) { s.py = SURF - 42; this.vy = 0; }
+    }
+
+    updateBits() {
+      const s = this.s, w = this.world, st = this.st, R = st.radius + 0.8;
+      const cap = st.cargo;
+      let count = this.cargoCount, got = 0, gotOre = -1;
+      const bits = this.bits;
+      for (let k = bits.length - 1; k >= 0; k--) {
+        const b = bits[k];
+        b.age += DT;
+        const dx = s.px - b.x, dy = s.py - b.y, d = Math.hypot(dx, dy);
+        if (d < st.magnet && count < cap && b.age > 0.12) {
+          b.rest = false;
+          const pull = 34 + Math.hypot(this.vx, this.vy) + (1 - d / st.magnet) * 26;
+          const q = Math.min(1, DT * 7);
+          b.vx += (dx / (d || 1) * pull - b.vx) * q;
+          b.vy += (dy / (d || 1) * pull - b.vy) * q;
+          b.x += b.vx * DT; b.y += b.vy * DT;
+          if (d < R) {
+            const id = ORES[b.ore].id;
+            s.cargo[id] = (s.cargo[id] || 0) + 1;
+            count++; got++; gotOre = b.ore;
+            bits[k] = bits[bits.length - 1]; bits.pop();
+          }
+          continue;
+        }
+        if (d < R && count >= cap && this.fullWarn <= 0) { this.fullWarn = 5; this.emit('full'); }
+        if (b.rest) {
+          if (!SOLID[w.get(b.x | 0, (b.y + 0.6) | 0)]) b.rest = false;
+          else if (b.age > 240) { bits[k] = bits[bits.length - 1]; bits.pop(); }
+          continue;
+        }
+        b.vy = Math.min(55, b.vy + 80 * DT);
+        const nx = b.x + b.vx * DT, ny = b.y + b.vy * DT;
+        if (SOLID[w.get(Math.floor(nx), Math.floor(b.y))]) b.vx *= -0.3; else b.x = nx;
+        if (SOLID[w.get(Math.floor(b.x), Math.floor(ny))]) {
+          if (b.vy > 12) b.vy *= -0.3; else { b.vy = 0; b.rest = true; }
+          b.vx *= 0.6;
+        } else b.y = ny;
+      }
+      if (got) this.emit('pickup', got, gotOre);
+    }
+
+    reveal() {
+      const s = this.s, w = this.world, R = this.st.light, seen = w.seen;
+      const y0 = Math.max(0, Math.floor(s.py - R)), y1 = Math.min(w.H - 1, Math.ceil(s.py + R));
+      const x0 = Math.max(0, Math.floor(s.px - R)), x1 = Math.min(W - 1, Math.ceil(s.px + R));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const d = Math.hypot(x + 0.5 - s.px, y + 0.5 - s.py) / R;
+        if (d >= 1) continue;
+        const v = d < 0.5 ? 255 : 255 * (1 - (d - 0.5) * 2);
+        const i = y * W + x;
+        if (v > seen[i]) seen[i] = v;
+      }
+    }
+
+    // --- ev ---
+    dock() {
+      const s = this.s;
+      let n = 0;
+      for (const id in s.cargo) { s.store[id] = (s.store[id] || 0) + s.cargo[id]; n += s.cargo[id]; }
+      s.cargo = {};
+      this.emit('dock', n);
+    }
+
+    // why: 'rescue' yükün yarısını, 'dead' hamısını itirir
+    home(why) {
+      const s = this.s;
+      const keep = why === 'rescue' ? 0.5 : why === 'dead' ? 0 : 1;
+      if (why === 'dead') this.emit('boom', s.px, s.py);
+      let lost = 0;
+      for (const id in s.cargo) { const k = Math.floor(s.cargo[id] * keep); lost += s.cargo[id] - k; s.cargo[id] = k; }
+      s.px = DQ.HOME_X; s.py = SURF - 9;
+      this.vx = this.vy = 0; this.face = Math.PI / 2;
+      this.bits.length = 0;
+      s.fuel = this.st.fuel; s.hull = this.st.hull;
+      this.docked = true;
+      this.dock();
+      this.emit('home', why, lost);
+    }
+
+    price(id) {
+      // Birja: qiymət hər 45 saniyədən bir 0.85–1.25 arasında dəyişir
+      const it = ITEMS[id];
+      const slot = Math.floor(this.s.play / 45);
+      const h = DQ.hash2(slot, it.ore * 2 + (it.ingot ? 1 : 0), 4242);
+      return { mult: 0.85 + h * 0.4, each: it.value * (0.85 + h * 0.4) };
+    }
+    get marketLeft() { return 45 - (this.s.play % 45); }
+
+    sell(id, quiet) {
+      const s = this.s, n = s.store[id] || 0;
+      if (!n) return 0;
+      const gain = Math.max(1, Math.round(n * this.price(id).each));
+      delete s.store[id];
+      s.money += gain; s.stats.earned += gain;
+      if (!quiet) this.emit('sold', gain);
+      return gain;
+    }
+    sellable() {
+      let sum = 0;
+      for (const id in this.s.store) if (!this.s.keep[id]) sum += this.s.store[id] * this.price(id).each;
+      return Math.round(sum);
+    }
+    sellAll() {
+      let sum = 0;
+      for (const id of Object.keys(this.s.store)) if (!this.s.keep[id]) sum += this.sell(id, true);
+      if (sum) this.emit('sold', sum);
+      return sum;
+    }
+
+    promo(text) {
+      const p = DQ.findPromo(text);
+      if (!p) return false;
+      this.s.money += p.money;
+      this.emit('promo', p.money, p.text);
+      return true;
+    }
+
+    canBuy(id) {
+      const lv = this.s.up[id], u = DQ.UPGRADES[id];
+      return (!u.max || lv < u.max) && this.s.money >= DQ.upgradeCost(id, lv);
+    }
+    buy(id) {
+      if (!this.canBuy(id)) return false;
+      const s = this.s, before = this.st;
+      s.money -= DQ.upgradeCost(id, s.up[id]);
+      s.up[id]++;
+      this.recalc();
+      s.fuel += this.st.fuel - before.fuel;
+      s.hull += this.st.hull - before.hull;
+      this.emit('bought', id);
+      return true;
+    }
+
+    // 4 filiz + 1 kömür = 1 külçə. Böyük dt də işləyir (oflayn vaxt üçün)
+    furnace(dt) {
+      const s = this.s, rate = this.st.smelt;
+      if (!rate) return 0;
+      let made = 0;
+      this.smeltT += dt * rate;
+      while (this.smeltT >= 1) {
+        const id = this.smeltTarget();
+        if (!id) { this.smeltT = Math.min(this.smeltT, 1) - 1e-9; break; }
+        this.smeltT -= 1;
+        this.take(id, DQ.ORES_PER_INGOT); this.take('coal', 1);
+        s.store[id + '_i'] = (s.store[id + '_i'] || 0) + 1;
+        made++;
+      }
+      if (!this.smeltTarget()) this.smeltT = 0;
+      if (made) this.emit('smelted', made);
+      return made;
+    }
+    smeltTarget() {
+      const s = this.s;
+      if (!s.store.coal) return null;
+      for (let i = ORES.length - 1; i >= 0; i--) {
+        const o = ORES[i];
+        if (o.smelt && s.smelt[o.id] !== false && (s.store[o.id] || 0) >= DQ.ORES_PER_INGOT) return o.id;
+      }
+      return null;
+    }
+    take(id, n) {
+      const st = this.s.store;
+      st[id] -= n;
+      if (st[id] <= 0) delete st[id];
+    }
+
+    quotaList() {
+      return DQ.getLayer(this.s.maxLayer).quota.map(([id, need]) => ({
+        id, need, done: this.s.quotaDone ? need : (this.s.quota[id] || 0), have: this.s.store[id] || 0,
+      }));
+    }
+    deliver() {
+      const s = this.s;
+      if (s.quotaDone) return 0;
+      let moved = 0;
+      for (const q of this.quotaList()) {
+        const n = Math.min(q.have, q.need - q.done);
+        if (n <= 0) continue;
+        s.quota[q.id] = q.done + n;
+        this.take(q.id, n);
+        moved += n;
+      }
+      if (this.quotaList().every(q => q.done >= q.need)) {
+        s.quotaDone = true;
+        if (s.layer === s.maxLayer) this.world.unseal();
+        this.emit('quota');
+      } else if (moved) this.emit('delivered', moved);
+      return moved;
+    }
+
+    goLayer(i) {
+      const s = this.s;
+      if (i > s.maxLayer) {
+        if (!s.quotaDone) return false;
+        s.maxLayer = i; s.quota = {}; s.quotaDone = false;
+        if (i >= DQ.LAYERS.length && !s.won) { s.won = true; this.emit('won'); }
+      }
+      s.layer = i;
+      s.seed = (Math.random() * 0x7fffffff) | 0;
+      this.world = DQ.World.generate(i, s.seed, this.isOpen(i));
+      this.home('travel');
+      this.reveal();
+      this.emit('layer', i);
+      return true;
+    }
+  }
+
+  DQ.DT = DT;
+  DQ.newState = newState;
+  DQ.Game = Game;
+})(globalThis.DQ = globalThis.DQ || {});

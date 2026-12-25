@@ -1,0 +1,84 @@
+// Piksel ikonlar. Hər hərf bir rəngdir; rənglər ikonun öz palitrasından, yoxsa ümumidən götürülür.
+(function (DQ) {
+  'use strict';
+  const COMMON = { '#': '#f4e3c1', o: '#f7b63c', k: '#1a100c', w: '#fff6df' };
+
+  // [palitra, sətirlər]
+  const ICONS = DQ.ICONS = {
+    // təkmilləşdirmələr: rəngi qazıcıdakı hissənin rəngi ilə eynidir
+    power: [{ a: '#c3ced6', b: '#7d8b97' }, ['....kkkk....', '...kaaabk...', '...kaaabk...', '..kkkkkkkk..', '..kwaaaabk..', '...kkkaabk..', '...kwaabk...', '....kkabk...', '....kwabk...', '.....kkk....', '.....kak....', '......k.....']],
+    tank: [{ a: '#6fae3e', b: '#457a28', c: '#ffd25a' }, ['...kkkkkk...', '..kwk..kkkk.', '..kkkkkkaak.', '.kwaaaaaabk.', '.kaaaacaabk.', '.kaaaccaabk.', '.kaaccccabk.', '.kaaccccabk.', '.kaaaccaabk.', '.kaaaaaaabk.', '.kbbbbbbbbk.', '..kkkkkkkk..']],
+    cargo: [{ a: '#b07a48', b: '#7d5230', c: '#6fc9e0' }, ['....c..c....', '...cwccwc...', '..cccccccc..', 'kkkkkkkkkkkk', 'kwaaaaaaaabk', 'kakkkkkkkkbk', 'kaaaaaaaaabk', 'kakkkkkkkkbk', 'kaaaaaaaaabk', 'kbbbbbbbbbbk', '.kkkkkkkkkk.', '............']],
+    engine: [{ a: '#9aa4ac', b: '#626b73', c: '#ff7a2a', w: '#ffe08a' }, ['...kkkkkk...', '..kaaaaabk..', '..kaaaaabk..', '.kaaaaaaabk.', '.kkkkkkkkkk.', '..cccwwccc..', '...cwwwwc...', '...ccwwcc...', '....cwwc....', '....ccwc....', '.....cc.....', '.....c......']],
+    size: [{ a: '#f7b63c', b: '#a86c1a', c: '#c3ced6' }, ['............', '..k......k..', '.kak....kak.', 'kaakkkkkkaak', 'aaaaaaaaaaaa', 'kaakkkkkkaak', '.kak....kak.', '..k.cccc.k..', '...cwcccc...', '...cccccc...', '....cccc....', '.....cc.....']],
+    magnet: [{ a: '#e2374a', b: '#a01f34' }, ['.kkkk..kkkk.', '.kwwk..kwwk.', '.kwwk..kwwk.', '.kaak..kabk.', '.kaak..kabk.', '.kaak..kabk.', '.kaak..kabk.', '.kaaakkaabk.', '.kaaaaaaabk.', '..kaaaaabk..', '...kbbbbk...', '....kkkk....']],
+    light: [{ a: '#ffd95a', b: '#8a8084', c: '#f7b63c' }, ['....kkkk....', '.c.kaaaak.c.', '..kawaaaak..', '..kwaaaaak..', 'c.kwaaaaak.c', '..kaaaaaak..', '.c.kaaaak.c.', '....kaak....', '....kbbk....', '....kkkk....', '....kbbk....', '.....kk.....']],
+    armor: [{ a: '#8fa3b3', b: '#5f7180', c: '#f7b63c', w: '#dbe6ee' }, ['.kkkkkkkkkk.', '.kwwaaaabbk.', '.kwaaaaabbk.', '.kwaaccabbk.', '.kwaccccbbk.', '.kwaaccabbk.', '.kwaaaaabbk.', '..kaaaabbk..', '..kaaaabbk..', '...kaabbk...', '....kabk....', '.....kk.....']],
+    furnace: [{ a: '#b4584a', b: '#7a382f', c: '#ff7a2a', w: '#ffe08a' }, ['.......kkkk.', '.......kabk.', '..kkkkkkabk.', '.kaaaaaaaabk', 'kaaaaaaaaabk', 'kaakkkkkkabk', 'kakccwcckkbk', 'kakcwwwcckbk', 'kakcwwwcckbk', 'kakkkkkkkkbk', 'kbbbbbbbbbbk', 'kkkkkkkkkkkk']],
+    // baza
+    store: [{ a: '#d2664a', b: '#8d4a34', c: '#f7b63c' }, ['.....kk.....', '...kkaakk...', '.kkaaaaaakk.', 'kaaaaaaaaaak', 'kkkkkkkkkkkk', 'kbbbbbbbbbbk', 'kbkkkkkkkkbk', 'kbkccckcckbk', 'kbkcwckcwkbk', 'kbkkkkkkkkbk', 'kbkccckcckbk', 'kkkkkkkkkkkk']],
+    shop: [{ a: '#c3ced6', b: '#7d8b97', c: '#b07a48' }, ['.kkkkkkkkk..', 'kwwwaaaabbk.', 'kwaaaaaabbbk', 'kaaaaaabbbk.', '.kkkkcckkk..', '....kcck....', '....kcck....', '....kcck....', '....kcck....', '....kcck....', '....kcck....', '....kkkk....']],
+    quota: [{ b: '#b59c80', c: '#f7b63c', g: '#5fa83a' }, ['....kkkk....', '.kkkccccckk.', '.kwkkkkkkwk.', '.kwwwwwwwwk.', '.kwgwbbbbwk.', '.kwwwwwwwwk.', '.kwgwbbbbwk.', '.kwwwwwwwwk.', '.kwgwbbbwwk.', '.kwwwwwwwwk.', '.kkkkkkkkkk.', '............']],
+    // göstəricilər və ayarlar
+    drill: [{}, ['...###...', '..#####..', '..o###o..', '...###...', '..o###o..', '...###...', '...o#o...', '....#....', '....#....']],
+    fuel: [{ '#': '#f7b63c', o: '#fff0c0' }, ['....#....', '....#....', '...###...', '..#####..', '.#o#####.', '.#o#####.', '.#oo####.', '..#####..', '...###...']],
+    load: [{ '#': '#b07a48', o: '#6fc9e0' }, ['.........', '...o.oo..', '..ooooooo', '#########', '#.......#', '#.#####.#', '#.......#', '#########', '.........']],
+    hull: [{ '#': '#e2374a', o: '#ffb0b8' }, ['.........', '.##...##.', '#o##.####', '#o#######', '#########', '.#######.', '..#####..', '...###...', '....#....']],
+    gear: [{}, ['...#.#...', '.#.###.#.', '..#####..', '.###.###.', '###...###', '.###.###.', '..#####..', '.#.###.#.', '...#.#...']],
+    home: [{}, ['....#....', '...###...', '..#####..', '.#######.', '#########', '.##...##.', '.##.o.##.', '.##.o.##.', '.##.o.##.']],
+    lock: [{}, ['...###...', '..#...#..', '..#...#..', '.#######.', '.###o###.', '.###o###.', '.#######.', '.#######.', '.........']],
+    open: [{}, ['...###...', '..#...#..', '..#......', '.#######.', '.#.....#.', '.#.....#.', '.#.....#.', '.#######.', '.........']],
+    clock: [{}, ['..#####..', '.#..o..#.', '#...o...#', '#...o...#', '#...ooo.#', '#.......#', '#.......#', '.#.....#.', '..#####..']],
+    sound: [{}, ['....#....', '...##..o.', '#####...o', '#####.o.o', '#####.o.o', '#####.o.o', '#####...o', '...##..o.', '....#....']],
+    music: [{}, ['...######', '...#....#', '...######', '...#....#', '...#....#', '...#....#', '.###..###', '####.####', '.##...##.']],
+    vibro: [{}, ['..#####..', 'o.#...#.o', 'o.#...#.o', '..#...#..', 'o.#...#.o', 'o.#...#.o', '..#...#..', '..##o##..', '..#####..']],
+    globe: [{}, ['..#####..', '.#.#.#.#.', '#..#.#..#', '#########', '#..#.#..#', '#########', '#..#.#..#', '.#.#.#.#.', '..#####..']],
+    d_auto: [{}, ['...####.#', '..#....##', '.#....###', '.#.......', '.#..o..#.', '.......#.', '###....#.', '##....#..', '#.####...']],
+    d_dawn: [{ o: '#ffc27a' }, ['....#....', '...###...', '.........', 'o..ooo..o', '..ooooo..', '.ooooooo.', '#########', '.........', '..#####..']],
+    d_day: [{ o: '#ffdf6a' }, ['o...o...o', '.o.....o.', '...ooo...', '..ooooo..', 'o.ooooo.o', '..ooooo..', '...ooo...', '.o.....o.', 'o...o...o']],
+    d_sunset: [{ o: '#ff8a4a' }, ['...###...', '....#....', '.........', 'o..ooo..o', '..ooooo..', '.ooooooo.', '#########', '.........', '..#####..']],
+    d_night: [{ '#': '#cfe0ff', o: '#ffffff' }, ['...###...', '.###.....', '.##....o.', '###......', '###..o...', '###.....#', '.###...##', '..######.', '...####..']],
+  };
+
+  const cache = {};
+  function url(key, w, h, draw) {
+    if (!cache[key]) {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      draw(c.getContext('2d')); cache[key] = c.toDataURL();
+    }
+    return cache[key];
+  }
+  DQ.icon = function (name, cls) {
+    const [pal, rows] = ICONS[name];
+    const src = url(name, rows[0].length, rows.length, g => rows.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) if (row[x] !== '.') { g.fillStyle = pal[row[x]] || COMMON[row[x]]; g.fillRect(x, y, 1, 1); }
+    }));
+    return `<img class="px ${cls || ''}" src="${src}" alt="">`;
+  };
+
+  const rgb = (c, k) => `rgb(${c.map(v => Math.min(255, v * k) | 0).join(',')})`;
+  const LUMP = ['....###.....', '..######....', '.########...', '.#########..', '###########.', '############', '.###########', '.##########.', '..########..', '...####.....'];
+  // Filiz və külçə: rəngi config.js-dən gəlir
+  DQ.itemIcon = function (id) {
+    const it = DQ.ITEMS[id], o = DQ.ORES[it.ore];
+    const src = url('item' + id, 12, 12, g => {
+      if (it.ingot) {
+        g.fillStyle = rgb(o.color, 0.5); g.fillRect(1, 4, 10, 6);
+        g.fillStyle = rgb(o.color, 0.95); g.fillRect(2, 5, 8, 4);
+        g.fillStyle = rgb(o.hi, 1); g.fillRect(3, 3, 7, 2); g.fillRect(2, 5, 1, 1);
+        return;
+      }
+      LUMP.forEach((r, y) => { for (let x = 0; x < 12; x++) if (r[x] === '#') {
+        const up = !LUMP[y - 1] || LUMP[y - 1][x] !== '#' || r[x - 1] !== '#', dn = !LUMP[y + 1] || LUMP[y + 1][x] !== '#' || r[x + 1] !== '#';
+        g.fillStyle = up ? rgb(o.hi, 1) : dn ? rgb(o.color, 0.55) : rgb(o.color, (x * 3 + y * 5) % 7 < 2 ? 1.15 : 0.95);
+        g.fillRect(x, y + 1, 1, 1);
+      } });
+    });
+    return `<img class="px item" src="${src}" alt="">`;
+  };
+  // Qazıcı başlığının kiçik şəkli
+  DQ.headIcon = function (tier) {
+    const spr = DQ.Drill.sprite({ tier, R: 4, face: Math.PI / 2, spin: 0.3, open: 1, heat: 0, grow: 1, thrust: false, dead: false, time: 0, up: {} });
+    return `<img class="px head" src="${url('head' + tier, spr.width, spr.height, g => g.drawImage(spr, 0, 0))}" alt="">`;
+  };
+})(globalThis.DQ = globalThis.DQ || {});

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<title>Dərin Qaz</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="description" content="Dərin Qaz: piksel-fizikalı qazma oyunu. Qaz, filiz yığ, ərit, sat və daha dərinə en.">
+<meta name="theme-color" content="#1b120f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/numbers.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="vignette"></div>
+
+<section id="hud">
+  <div class="where"><b id="depth" class="n"></b><small data-t="m"></small><span id="lname"></span></div>
+  <div class="gauge"><span data-i="drill" data-l="lv" role="img"></span><div class="bar"><div class="fill xp" id="xpbar"></div></div><em id="dlv"></em></div>
+  <div class="gauge" id="fuelrow"><span data-i="fuel" data-l="fuel" role="img"></span><div class="bar"><div class="fill" id="fuelbar"></div></div><em id="fueltxt"></em></div>
+  <div class="gauge" id="cargorow"><span data-i="load" data-l="cargo" role="img"></span><div class="bar"><div class="fill cargo" id="cargobar"></div></div><em id="cargotxt"></em></div>
+  <div class="gauge"><span data-i="hull" data-l="hull" role="img"></span><div class="bar"><div class="fill hull" id="hullbar"></div></div><em id="hulltxt"></em></div>
+</section>
+
+<section id="right"><b id="money" class="n"></b><button id="gear" data-l="settings"></button></section>
+
+<div id="toasts" aria-live="polite"></div>
+<div id="banner"></div>
+<div id="hint"></div>
+<button id="rescue" hidden><span data-t="rescue"></span></button>
+
+<section id="base"><div id="sheet"></div><div id="dock"></div></section>
+<div id="modal" hidden></div>
+
+<script src="js/config.js"></script>
+<script src="js/world.js"></script>
+<script src="js/game.js"></script>
+<script src="js/lang.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/drill.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
