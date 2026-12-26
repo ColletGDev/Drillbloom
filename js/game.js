@@ -126,7 +126,7 @@
         if (this.sonarT <= 0) { this.sonarT = 12; this.scanSonar(); }
       } else this.sonarT = 0;
       this.updateEvent(DT);
-      w.step(s.py - 120, s.py + 120);
+      w.step(s.py - 120, s.py + 120, s.effects.calm > 0);
       while (w.reactions.length) { const y = w.reactions.pop(), x = w.reactions.pop(); this.emit('steam', x, y); }
 
       // Dibi deşdi: növbəti qat
@@ -421,6 +421,7 @@
         case 'cargo': s.effects.cargo = 60; break;
         case 'magnet': s.effects.magnet = 30; break;
         case 'cooling': s.effects.cooling = 45; break;
+        case 'calm': s.effects.calm = 30; break;
         default: return false;
       }
       this.take(id, 1);

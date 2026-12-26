@@ -56,6 +56,7 @@
     cargo: { value: 1, color: [141, 107, 214] },
     magnet: { value: 1, color: [255, 115, 185] },
     cooling: { value: 1, color: [82, 214, 231] },
+    calm: { value: 1, color: [126, 201, 145] },
   };
   Object.entries(DQ.POTIONS).forEach(([key, potion], i) => {
     const id = 'potion_' + key;

@@ -193,6 +193,23 @@ test('soyutma iksiri 45 saniyə lava zərərini yarıya endirir', () => {
   assert.ok(Math.abs(damage - fullDamage * 0.5) < 1e-6);
 });
 
+test('sakitlik iksiri 30 saniyə su və lava axın addımlarını azaldır', () => {
+  const g = newGame(0);
+  g.s.store.potion_calm = 1;
+  assert.equal(g.drink('potion_calm'), true);
+  assert.equal(g.s.effects.calm, 30);
+  const y = 250, x = 100, i = y * W + x;
+  g.world.c.fill(M.AIR, y * W, (y + 2) * W);
+  g.world.c[i] = M.WATER;
+  g.world.live[y] = 1;
+  g.world.tick = 1;
+  g.s.py = y; g.docked = false;
+  g.update(STILL);
+  assert.equal(g.world.c[i], M.WATER);
+  g.update(STILL);
+  assert.equal(g.world.c[i + W], M.WATER);
+});
+
 test('iksirlər sandıqdan və nadir satış bonusu kimi düşür', () => {
   const g = newGame(0), c = g.world.chests[0], original = Math.random;
   Math.random = () => 0;
