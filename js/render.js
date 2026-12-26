@@ -545,7 +545,12 @@
       } else if (e.type === 'spark') { this.burst(e.a, e.b, 3, '#ffe28a', 40, 0.6, 0.25, 0); this.shake = Math.max(this.shake, 0.25); }
       else if (e.type === 'steam') this.burst(e.a, e.b, 2, 'rgba(220,235,245,.6)', 8, 1.6, 0.9, -22);
       else if (e.type === 'boom') { this.burst(e.a, e.b, 60, '#ff9a3a', 60, 1.4, 0.9, 30); this.shake = 4; }
-      else if (e.type === 'chest') { this.burst(e.c.x, e.c.y - 4, 40, '#ffd25a', 42, 1, 1, 34); this.burst(e.c.x, e.c.y - 4, 16, '#9a6234', 30, 1.3, 0.8, 60); this.flash = 1; this.shake = Math.max(this.shake, 1); }
+      else if (e.type === 'chest') {
+        const rare = e.d === 'rare', col = rare ? '#d68cff' : e.d === 'uncommon' ? '#6fc9e0' : '#ffd25a';
+        this.burst(e.c.x, e.c.y - 4, rare ? 60 : 40, col, rare ? 58 : 42, 1, 1, 34);
+        this.burst(e.c.x, e.c.y - 4, 16, rare ? '#fff0b8' : '#9a6234', 30, 1.3, 0.8, 60);
+        this.flash = 1; this.shake = Math.max(this.shake, rare ? 3.2 : e.d === 'uncommon' ? 1.8 : 1);
+      }
       else if (e.type === 'orderdone') this.burst(130, SURF - 9, 26, '#ffd25a', 26, 0.9, 0.9, 30);
       else if (e.type === 'promo') this.fireworks(16);
       else if (e.type === 'level' && DQ.drillTier(e.a) > DQ.drillTier(e.a - 1)) this.evolve(game, DQ.drillTier(e.a - 1));

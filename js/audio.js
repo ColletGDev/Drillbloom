@@ -130,7 +130,11 @@
         case 'orderwarning': this.tone(880, 0.16, 'square', 0.09); this.tone(660, 0.2, 'square', 0.09, 0, 0.2); break;
         case 'orderdone': this.run([0, 2, 4, 7, 9], 0.16, 'triangle', 0.12, 0.06); break;
         case 'orderlate': this.tone(300, 0.25, 'triangle', 0.08, 0.6); break;
-        case 'chest': this.hiss(0.25, 900, 0.2); this.run([0, 2, 4, 6, 8, 11], 0.35, 'square', 0.05, 0.07, 0.1); break;
+        case 'chest':
+          if (e.d === 'rare') { this.hiss(0.45, 1600, 0.35); this.run([0, 4, 7, 11, 14, 19], 0.42, 'triangle', 0.1, 0.08, 0.08, 1); }
+          else if (e.d === 'uncommon') { this.hiss(0.3, 1200, 0.25); this.run([0, 3, 7, 10], 0.3, 'square', 0.07, 0.08); }
+          else { this.hiss(0.25, 900, 0.2); this.run([0, 2, 4, 6, 8, 11], 0.35, 'square', 0.05, 0.07, 0.1); }
+          break;
         case 'throw': this.tone(150 + Math.random() * 60, 0.09, 'triangle', 0.12, 0.5, 0.2); this.hiss(0.25, 900, 0.06); break;
         case 'ingot': this.tone(this.score.hz(4 + Math.floor(Math.random() * 3), 2), 0.18, 'sine', 0.06); break;
         case 'lift': this.tone(90, 0.85, 'sawtooth', 0.05, 1.5); this.hiss(0.8, 500, 0.08); break;

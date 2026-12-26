@@ -53,7 +53,7 @@
     }
 
     recalc() { this.st = DQ.stats(this.s.up, this.s.lv, this.s.prestige || 0); }
-    emit(type, a, b, c) { if (this.events.length < 400) this.events.push({ type, a, b, c }); }
+    emit(type, a, b, c, d) { if (this.events.length < 400) this.events.push({ type, a, b, c, d }); }
     isOpen(layer) { return layer < this.s.maxLayer || this.s.quotaDone; }
 
     get depth() { return Math.max(0, (this.s.py + this.st.radius - SURF) / CPM); }

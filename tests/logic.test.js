@@ -313,6 +313,7 @@ test('xəzinə: hər şaxtada 2-3 sandıq var, bir dəfə açılır, yaddaşda q
     const e = g.events.filter(q => q.type === 'chest');
     assert.equal(e.length, 1);
     kinds.add(e[0].a);
+    assert.equal(e[0].d, e[0].a === 'skin' ? 'rare' : e[0].a === 'boost' ? 'uncommon' : 'common');
     if (e[0].a === 'money') assert.ok(g.s.money === e[0].b && e[0].b > 20);
     if (e[0].a === 'skin') assert.ok(DQ.SKINS[g.s.skin] && g.s.skins.includes(g.s.skin));
     if (e[0].a === 'boost') { assert.ok(g.s.boost); g.home('rescue'); assert.equal(g.s.boost, false); }
