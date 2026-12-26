@@ -144,14 +144,15 @@
       this.set('cargobar', ratio(g.cargoCount / st.cargo), width);
       this.set('cargotxt', g.cargoCount + '/' + st.cargo, text);
       const low = !g.docked && s.fuel < st.fuel * 0.3;
-      this.set('vignette', s.hull < st.hull * 0.5 && g.inLava ? 'burn' : low ? 'low' : '', (e, v) => { e.className = v; });
+      const orderUrgent = !g.docked && s.order && s.order.until - s.play <= 30 && s.order.until > s.play;
+      this.set('vignette', s.hull < st.hull * 0.5 && g.inLava ? 'burn' : low ? 'low' : orderUrgent ? 'urgent' : '', (e, v) => { e.className = v; });
       this.set('fuelrow', low, (e, v) => e.classList.toggle('warn', v));
       this.set('cargorow', g.cargoCount >= st.cargo, (e, v) => e.classList.toggle('warn', v));
       this.set('rescue', g.docked, (e, v) => { e.hidden = v; });
       this.set('base', g.docked, (e, v) => { e.classList.toggle('show', v); if (!v) this.open(null); else this.dock(); });
 
       const o = g.docked ? null : s.order; // qazanda sifariş göstəricilərin altındadır
-      this.set('want', o ? this.wants(o, true) + `<em class="${o.until - s.play < 30 ? 'late' : ''}">${clock(o.until - s.play)}</em>` : '', (e, v) => { e.innerHTML = v; e.hidden = !v; });
+      this.set('want', o ? this.wants(o, true) + `<em class="${o.until - s.play < 30 ? 'late' : ''}">${clock(o.until - s.play)}</em>` : '', (e, v) => { e.innerHTML = v; e.hidden = !v; e.classList.toggle('urgent', !!orderUrgent); });
       const daily = s.daily;
       const dailyText = `${t('daily')}: ${t('daily_' + daily.id)} · ${daily.complete ? t('dailyDone') : daily.progress + '/' + daily.goal} · ${t('daily_streak', daily.streak)}`;
       this.set('daily', dailyText, (e, v) => { e.textContent = v; });

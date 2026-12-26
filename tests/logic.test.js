@@ -248,6 +248,19 @@ test('sifariş: gəlir, "hamısını sat" ona toxunmur, ödənir və ya vaxtı k
   assert.ok(g.events.some(e => e.type === 'orderlate'));
 });
 
+test('sifariş son 30 saniyədə bir dəfə həyəcan verir', () => {
+  const g = newGame(0);
+  g.s.order = { items: [['coal', 1]], pay: 1, until: 100, warned: false };
+  g.s.play = 69.98;
+  g.updateOrder();
+  assert.equal(g.events.filter(e => e.type === 'orderwarning').length, 0);
+  g.s.play = 70;
+  g.updateOrder();
+  g.updateOrder();
+  assert.equal(g.events.filter(e => e.type === 'orderwarning').length, 1);
+  assert.equal(g.s.order.warned, true);
+});
+
 test('sifariş sobanı bağlamır: filizi hara verəcəyini oyunçu seçir', () => {
   const g = newGame(1);
   g.s.up.furnace = 7; g.recalc();

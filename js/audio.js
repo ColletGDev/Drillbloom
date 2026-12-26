@@ -127,6 +127,7 @@
         case 'rocket': this.tone(500, 0.5, 'sine', 0.05, 3.2); break;
         case 'firework': this.hiss(0.8, 420, 0.4); this.tone(110, 0.35, 'triangle', 0.2, 0.4); this.hiss(0.5, 5200, 0.06); break;
         case 'order': this.run([4, 7], 0.2, 'triangle', 0.1, 0.14); break;
+        case 'orderwarning': this.tone(880, 0.16, 'square', 0.09); this.tone(660, 0.2, 'square', 0.09, 0, 0.2); break;
         case 'orderdone': this.run([0, 2, 4, 7, 9], 0.16, 'triangle', 0.12, 0.06); break;
         case 'orderlate': this.tone(300, 0.25, 'triangle', 0.08, 0.6); break;
         case 'chest': this.hiss(0.25, 900, 0.2); this.run([0, 2, 4, 6, 8, 11], 0.35, 'square', 0.05, 0.07, 0.1); break;
