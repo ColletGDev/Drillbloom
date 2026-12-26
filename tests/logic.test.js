@@ -128,6 +128,18 @@ test('yanacaq iksiri anbardan birini götürüb çəni tam doldurur', () => {
   assert.equal(g.drink('potion_fuel'), false);
 });
 
+test('möhkəmlik iksiri gövdəni yarıya qaytarır, artıq çoxdursa azaltmır', () => {
+  const g = newGame(0);
+  g.s.store.potion_hull = 2;
+  g.s.hull = 1;
+  assert.equal(g.drink('potion_hull'), true);
+  assert.equal(g.s.hull, g.st.hull / 2);
+  g.s.hull = g.st.hull * 0.8;
+  assert.equal(g.drink('potion_hull'), true);
+  assert.equal(g.s.hull, g.st.hull * 0.8);
+  assert.equal(g.s.store.potion_hull, undefined);
+});
+
 test('iksirlər sandıqdan və nadir satış bonusu kimi düşür', () => {
   const g = newGame(0), c = g.world.chests[0], original = Math.random;
   Math.random = () => 0;

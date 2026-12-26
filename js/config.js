@@ -51,6 +51,7 @@
   });
   DQ.POTIONS = {
     fuel: { value: 1, color: [247, 182, 60] },
+    hull: { value: 1, color: [226, 55, 74] },
   };
   Object.entries(DQ.POTIONS).forEach(([key, potion], i) => {
     const id = 'potion_' + key;

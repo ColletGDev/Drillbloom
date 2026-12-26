@@ -414,6 +414,7 @@
       if (!item || !item.potion || !(s.store[id] > 0)) return false;
       switch (item.potion) {
         case 'fuel': s.fuel = this.st.fuel; break;
+        case 'hull': s.hull = Math.max(s.hull, this.st.hull * 0.5); break;
         default: return false;
       }
       this.take(id, 1);
