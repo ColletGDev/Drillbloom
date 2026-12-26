@@ -8,6 +8,7 @@ require('../js/game.js');
 require('../js/lang.js');
 require('../js/i18n.js');
 require('../js/icons.js');
+require('../js/music.js');
 const DQ = globalThis.DQ, { M, W, SURF } = DQ;
 
 const count = (w, m) => w.c.reduce((n, v) => n + (v === m), 0);
@@ -34,7 +35,7 @@ test('kvota filizləri hər qatda bir şaxtaya sığır', () => {
     for (const [id, need] of w.layer.quota) {
       const it = DQ.ITEMS[id], ore = DQ.ORES[it.ore].id;
       assert.ok(w.layer.ores.some(o => o[0] === ore) || DQ.LAYERS[i - 1].ores.some(o => o[0] === ore), `qat ${i + 1}: ${ore} heç yerdə yoxdur`);
-      if (w.layer.ores.some(o => o[0] === ore)) assert.ok(count(w, M.ORE + it.ore) >= need * (it.ingot ? 4 : 1), `qat ${i + 1}: ${ore} çatmır`);
+      if (w.layer.ores.some(o => o[0] === ore)) assert.ok(count(w, M.ORE + it.ore) * DQ.ORE_YIELD >= need * (it.ingot ? 4 : 1), `qat ${i + 1}: ${ore} çatmır`);
     }
   }
 });
@@ -105,12 +106,31 @@ test('soba: 4 filiz + 1 kömür = 1 külçə, böyük dt ilə də', () => {
   const g = newGame(0);
   g.s.up.furnace = 1; g.recalc();
   g.s.store = { copper: 41, coal: 6 };
+  assert.equal(g.furnace(7200), 0, 'atılmayan filiz əriməsin');
+  assert.equal(g.load('copper'), 6);
+  assert.deepEqual(g.s.store, { copper: 17 });
   assert.equal(g.furnace(7200), 6);
   assert.deepEqual(g.s.store, { copper: 17, copper_i: 6 });
-  g.s.store.coal = 100;
-  assert.equal(g.furnace(7200), 4);
-  assert.equal(g.s.store.copper, 1);
-  g.s.smelt.copper = false; g.s.store.copper = 40;
+  assert.deepEqual(g.s.fire, {});
+  assert.equal(g.load('copper'), 0, 'kömürsüz atmaq olmaz');
+});
+
+test('soba: atılan filiz satılmır, geri götürüləndə itmir, bahalısı birinci əriyir', () => {
+  const g = newGame(0);
+  g.s.store = { copper: 40, coal: 30 };
+  assert.equal(g.load('copper', 1), 0, 'soba tikilməyib');
+  g.s.up.furnace = 1; g.recalc();
+  assert.equal(g.load('coal'), 0, 'kömür özü ərimir');
+  g.s.store = { copper: 40, iron: 9, ruby: 8, coal: 11 };
+  assert.deepEqual(g.loadAll(), { iron: 2, copper: 9 });
+  assert.deepEqual(g.s.store, { copper: 4, iron: 1, ruby: 8 });
+  g.sellAll();
+  assert.deepEqual(g.s.fire, { iron: 2, copper: 9 });
+  assert.equal(Math.round(g.smeltLeft), Math.round(11 / g.st.smelt));
+  assert.equal(g.furnace(2 / g.st.smelt + 0.01), 2);
+  assert.equal(g.s.store.iron_i, 2);
+  assert.equal(g.unload('copper'), 9);
+  assert.equal(g.s.store.copper, 36); assert.equal(g.s.store.coal, 9);
   assert.equal(g.furnace(100), 0);
 });
 
@@ -120,7 +140,7 @@ test('kvota layı açır, dibi deşəndə növbəti qat başlayır', () => {
   g.s.store = { coal: 500, copper: 500 };
   g.deliver();
   assert.ok(g.s.quotaDone);
-  assert.equal(g.s.store.coal, 500 - 280);
+  assert.equal(g.s.store.coal, 500 - DQ.LAYERS[0].quota[0][1]);
   assert.ok(count(g.world, M.SEAL) > 0);
   g.s.py = g.world.H - 16; g.s.fuel = 999;
   for (let i = 0; i < 60 * 60 && g.s.layer === 0; i++) g.update({ x: 0, y: 1 });
@@ -153,6 +173,107 @@ test('qazıcının görünüşü 5, 10, 15, 20 və 30-cu səviyyədə dəyişir'
   for (let lv = 1; lv <= 60; lv++) if (DQ.drillTier(lv) !== DQ.drillTier(lv - 1)) change.push(lv);
   assert.deepEqual(change, [5, 10, 15, 20, 30]);
   for (let i = 0; i < DQ.DRILL_LV.length; i++) assert.ok(DQ.STRINGS.az['tier' + i]);
+});
+
+test('daş torpaqdan ən azı 2.5 dəfə yavaş qazılır, güc artandan sonra da', () => {
+  const speed = (m, over, up) => {
+    const g = newGame(over.layer || 0, over);
+    Object.assign(g.s.up, up); g.recalc();
+    carve(g.world, 60, SURF + 4, 140, g.world.H - 12, m);
+    const y0 = g.s.py = SURF + 12;
+    for (let i = 0; i < 60 * 4; i++) { g.s.fuel = 99; g.update({ x: 0, y: 1 }); }
+    return g.s.py - y0;
+  };
+  for (const [over, up] of [[{ lv: 6 }, { power: 1 }], [{ lv: 14, layer: 1 }, { power: 7, engine: 3 }], [{ lv: 21, layer: 2 }, { power: 12, engine: 7 }]]) {
+    const dirt = speed(M.DIRT, over, up), stone = speed(M.STONE, over, up), hard = speed(M.HARD, over, up);
+    assert.ok(dirt > stone * 2.5 && stone > hard * 1.5 && hard > 3, [dirt, stone, hard].map(v => v.toFixed(1)).join(' / '));
+  }
+});
+
+test('qırılan filizin 40 faizi çantaya düşür', () => {
+  const g = newGame(0);
+  for (let k = 0; k < 100; k++) g.breakCell(100, 100, 100 * W + 100, M.ORE, 0, 1);
+  assert.ok(Math.abs(g.bits.length - 100 * DQ.ORE_YIELD) <= 1, String(g.bits.length));
+});
+
+test('azaldılmış kvotanı artıq ödəmiş köhnə yaddaş ilişib qalmır', () => {
+  const g = newGame(0, { quota: { coal: 279, copper: 219 } });
+  assert.ok(g.s.quotaDone);
+  assert.ok(count(g.world, M.SEAL) > 0);
+  assert.equal(newGame(0, { quota: { coal: 279 } }).s.quotaDone, false);
+});
+
+test('sifariş: gəlir, "hamısını sat" ona toxunmur, ödənir və ya vaxtı keçir', () => {
+  const g = newGame(0, { known: { coal: 1, copper: 1 } });
+  g.update(STILL);
+  assert.equal(g.s.order, null, 'ilk təkmilləşdirmədən əvvəl müştəri gəlməsin');
+  g.s.up.power = 1; g.update(STILL);
+  const o = g.s.order;
+  assert.ok(o && o.items.every(([id, n]) => g.s.known[id] && n >= 3));
+  const market = o.items.reduce((a, [id, n]) => a + n * DQ.ITEMS[id].value, 0);
+  assert.equal(o.pay, Math.round(market * DQ.ORDER.pay));
+  assert.equal(g.fillOrder(), 0);
+  for (const [id, n] of o.items) g.s.store[id] = n + 5;
+  g.sellAll();
+  for (const [id, n] of o.items) assert.equal(g.s.store[id], n);
+  const before = g.s.money;
+  assert.equal(g.fillOrder(), o.pay);
+  assert.equal(g.s.money, before + o.pay);
+  assert.deepEqual(g.s.store, {});
+  g.update(STILL);
+  assert.equal(g.s.order, null, 'növbəti müştəri dərhal gəlməsin');
+  g.s.play = g.s.nextOrder; g.update(STILL);
+  assert.ok(g.s.order);
+  g.s.play = g.s.order.until; g.update(STILL);
+  assert.equal(g.s.order, null);
+  assert.ok(g.events.some(e => e.type === 'orderlate'));
+});
+
+test('soba sifarişin filizini əritmir', () => {
+  const g = newGame(0);
+  g.s.up.furnace = 1; g.recalc();
+  g.s.order = { items: [['copper', 10]], pay: 1, until: 1e9 };
+  g.s.store = { copper: 13, coal: 9 };
+  assert.equal(g.load('copper'), 0);
+  g.s.store.copper = 14;
+  assert.equal(g.load('copper'), 1);
+  assert.equal(g.s.store.copper, 10);
+});
+
+test('xəzinə: hər şaxtada 2-3 sandıq var, bir dəfə açılır, yaddaşda qalır', () => {
+  for (let i = 0; i < 6; i++) for (let seed = 1; seed < 12; seed++) {
+    const w = DQ.World.generate(i, seed);
+    assert.ok(w.chests.length === 2 || w.chests.length === 3);
+    for (const c of w.chests) assert.ok(c.x > 20 && c.x < W - 20 && c.y > SURF + 60 && c.y < w.H - 30, JSON.stringify(c));
+  }
+  const kinds = new Set();
+  for (let k = 0; k < 60; k++) {
+    const g = newGame(0), c = g.world.chests[0];
+    Math.random = DQ.rng(k + 1);
+    g.docked = false; g.s.px = c.x; g.s.py = c.y - 6;
+    for (let i = 0; i < 30; i++) g.update({ x: 0, y: 1 });
+    const e = g.events.filter(q => q.type === 'chest');
+    assert.equal(e.length, 1);
+    kinds.add(e[0].a);
+    if (e[0].a === 'money') assert.ok(g.s.money === e[0].b && e[0].b > 20);
+    if (e[0].a === 'skin') assert.ok(DQ.SKINS[g.s.skin] && g.s.skins.includes(g.s.skin));
+    if (e[0].a === 'boost') { assert.ok(g.s.boost); g.home('rescue'); assert.equal(g.s.boost, false); }
+    const again = DQ.World.unpack(JSON.parse(JSON.stringify(g.world.pack())));
+    assert.deepEqual(again.chests, g.world.chests);
+    assert.ok(again.chests[0].got);
+  }
+  assert.deepEqual([...kinds].sort(), ['boost', 'money', 'skin']);
+});
+
+test('sandıqsız köhnə yaddaş açılır, altı qazılan sandıq düşür', () => {
+  const w = DQ.World.generate(0, 9), p = JSON.parse(JSON.stringify(w.pack()));
+  delete p.chests;
+  const old = DQ.World.unpack(p);
+  assert.deepEqual(old.chests, w.chests);
+  const g = new DQ.Game(DQ.newState(), old), c = old.chests[0], y = c.y;
+  carve(old, c.x - 6, y, c.x + 6, y + 9, M.AIR); carve(old, c.x - 6, y + 10, c.x + 6, y + 12, M.STONE);
+  for (let i = 0; i < 90; i++) g.update(STILL);
+  assert.equal(c.y, y + 10);
 });
 
 test('promokod pul verir, səhv kod heç nə vermir', () => {
@@ -188,6 +309,51 @@ test('gün dövrü dolanır, ayarlarda sabitlənən vaxt dəyişmir', () => {
   for (let p = 0; p < 3 * DQ.DAY_SEC; p += 7) { const t = DQ.dayTime('auto', p); assert.ok(t >= 0 && t < 1); }
   assert.ok(Math.abs(DQ.dayTime('auto', 10) - DQ.dayTime('auto', 10 + DQ.DAY_SEC)) < 1e-9);
   for (const m of ['dawn', 'day', 'sunset', 'night']) assert.equal(DQ.dayTime(m, 5), DQ.dayTime(m, 500));
+});
+
+test('menyu düyməsinin üslubu filiz ikonlarına toxunmur', () => {
+  // itemIcon-un sinfi də .item-dir: çılpaq .item qaydası ona boşluq verib ikonu gizlədirdi
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../css/style.css'), 'utf8');
+  for (const m of css.matchAll(/(?:^|[,}])\s*\.item\s*[:,{]/gm)) assert.fail('çılpaq .item qaydası: ' + m[0].trim());
+});
+
+test('mahnıların taktları tamdır və melodiya akkorda uyğundur', () => {
+  assert.ok(Object.keys(DQ.SONGS).length >= 9);
+  for (const [id, s] of Object.entries(DQ.SONGS)) {
+    const bar = s.bar || 16;
+    for (const k of ['arp', 'bass', 'k', 's', 'h', 'r']) if (s[k]) assert.equal(s[k].length, bar, id + '.' + k);
+    assert.ok(DQ.MODES[s.mode], id); assert.match(s.form, /^[aAbB]+$/);
+    let strong = 0, fits = 0;
+    for (const p of 'AB') {
+      const bars = s[p].lead.split(' ');
+      assert.equal(bars.length, 8, id + p); assert.equal(s[p].chords.length, 8, id + p);
+      bars.forEach((b, i) => {
+        assert.match(b, /^[0-9a-e.-]+$/); assert.equal(b.length, bar, `${id}.${p} takt ${i + 1}`);
+        for (const k of bar === 12 ? [0, 4, 8] : [0, 8]) if (/[0-9a-e]/.test(b[k])) {
+          strong++;
+          if ([0, 2, 4, s.seventh ? 6 : 0].includes((parseInt(b[k], 16) - s[p].chords[i] + 21) % 7)) fits++;
+        }
+      });
+    }
+    assert.ok(fits / strong >= 0.75, `${id}: ${fits}/${strong}`);
+  }
+});
+
+test('hər yeni şaxtada mahnı dəyişir və hamısının 8 dildə adı var', () => {
+  for (const id of DQ.SONG_LIST) for (const l of DQ.LANGS) assert.ok(DQ.STRINGS[l]['song_' + id], l + '.' + id);
+  const g = newGame(0, { money: 0 }), heard = new Set();
+  let prev = DQ.nextSong(0);
+  assert.equal(prev, 'soil');
+  for (let layer = 0; layer < 10; layer++) for (let k = 0; k < (layer % 3) + 1; k++) {
+    if (layer > g.s.maxLayer) g.s.quotaDone = true;
+    if (!layer && !k) continue;
+    assert.ok(g.goLayer(layer));
+    assert.ok(DQ.SONGS[g.s.song], g.s.song);
+    assert.notEqual(g.s.song, prev, `qat ${layer}, şaxta ${k}`);
+    if (!k && layer < DQ.LAYERS.length) assert.equal(g.s.song, DQ.LAYERS[layer].key);
+    heard.add(prev = g.s.song);
+  }
+  assert.ok(heard.size >= 7);
 });
 
 test('ikonların sətirləri bərabərdir və hər təkmilləşdirmənin ikonu var', () => {

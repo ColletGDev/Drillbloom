@@ -1,13 +1,15 @@
 // Başlanğıc: idarəetmə, dövr, yadda saxlama.
 (function (DQ) {
   'use strict';
+  // Açarlar oyunun köhnə adındadır: dəyişsək, oyunçuların yaddaşı itər
   const KEY = 'derin-qaz.v1', KEY_SET = 'derin-qaz.settings';
   const OFFLINE_MAX = 2 * 3600;
 
   class App {
     constructor() {
-      this.set = Object.assign({ sfx: 0.7, music: 0.4, lang: DQ.guessLang(navigator.languages), vibro: true, day: 'auto' }, this.read(KEY_SET));
+      this.set = Object.assign({ sfx: 0.7, music: 0.4, lang: DQ.guessLang(navigator.languages), vibro: true, day: 'auto', song: 'auto' }, this.read(KEY_SET));
       if (!DQ.LANGS.includes(this.set.lang)) this.set.lang = 'en';
+      if (!DQ.SONGS[this.set.song]) this.set.song = 'auto';
       DQ.lang = this.set.lang;
       this.sound = new DQ.Sound();
       this.paused = false;
@@ -18,6 +20,9 @@
       this.view = new DQ.Renderer(document.getElementById('game'));
       this.view.onSound = type => this.sound.event({ type });
       this.ui = new DQ.UI(this);
+      this.menu = new DQ.Menu(this);
+      this.paused = true;
+      this.menu.go('main');
       this.applySettings();
       this.input();
       this.offline();
@@ -64,7 +69,27 @@
       const g = this.game, away = g.s.last ? Math.min(OFFLINE_MAX, (Date.now() - g.s.last) / 1000) : 0;
       if (away < 20) return;
       const n = g.furnace(away);
-      if (n) this.ui.toast(DQ.t('e_offline', n), 'good');
+      if (n && this.menu.page) this.made = n; // menyuda bildiriş görünmür, oyuna girəndə deyilir
+      else if (n) this.ui.toast(DQ.t('e_offline', n), 'good');
+    }
+
+    // Menyudan və ya ayarlardan oyuna
+    start() {
+      this.menu.go(null);
+      this.settings(false);
+      this.last = 0;
+      if (this.made) { this.ui.toast(DQ.t('e_offline', this.made), 'good'); this.made = 0; }
+    }
+    toMenu() {
+      this.save();
+      this.ui.open(null);
+      this.menu.go('main');
+      this.settings(true);
+    }
+    exit() {
+      this.save();
+      window.close(); // brauzer icazə verməsə, vidalaşma səhifəsi qalır
+      this.menu.go('bye');
     }
 
     applySettings() {
@@ -73,13 +98,12 @@
       this.sound.volumes();
       this.write(KEY_SET, this.set);
     }
-    settings(on) { this.paused = on; this.drag = null; this.keys = {}; this.ui.modal(); this.sound.pause(on); }
+    settings(on) { this.paused = on; this.drag = null; this.keys = {}; this.ui.modal(); } // musiqi susmur: seçilən mahnı dərhal eşidilsin
 
     input() {
       const c = document.getElementById('game');
       c.addEventListener('pointerdown', e => {
         if (this.drag || (e.pointerType === 'mouse' && e.button)) return;
-        this.sound.unlock();
         this.drag = { id: e.pointerId, mouse: e.pointerType === 'mouse', x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY };
         try { c.setPointerCapture(e.pointerId); } catch (err) { /* göstərici artıq buraxılıb */ }
         if (this.ui.tab) this.ui.open(null);
@@ -97,18 +121,25 @@
       c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
       c.addEventListener('contextmenu', e => e.preventDefault());
 
+      window.addEventListener('pointerdown', () => { this.sound.unlock(); this.menu.keys = false; }, true);
       window.addEventListener('keydown', e => {
         this.sound.unlock();
+        this.menu.keys = true;
+        if (this.menu.page) {
+          if (e.code === 'Escape') this.menu.back();
+          if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { this.menu.move(e.code === 'ArrowDown' ? 1 : -1); e.preventDefault(); }
+          return;
+        }
         if (e.code === 'Escape') { if (this.ui.tab) this.ui.open(null); else this.settings(!this.paused); return; }
         if (/^Arrow|^Key[WASD]$/.test(e.code) && e.target.tagName !== 'INPUT') { this.keys[e.code] = true; e.preventDefault(); }
       });
       window.addEventListener('keyup', e => { this.keys[e.code] = false; });
       window.addEventListener('blur', () => { this.keys = {}; this.drag = null; });
-      window.addEventListener('resize', () => this.view.resize());
+      window.addEventListener('resize', () => { this.view.resize(); this.menu.resize(); });
       window.addEventListener('pagehide', () => this.save());
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) { this.save(); this.sound.pause(true); this.drag = null; this.keys = {}; }
-        else { this.offline(); this.last = 0; if (!this.paused) this.sound.pause(false); }
+        else { this.offline(); this.last = 0; this.sound.pause(false); }
       });
     }
 
@@ -134,6 +165,8 @@
       const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : DQ.DT;
       this.last = now;
       const g = this.game;
+      const scene = { song: this.set.song, menu: !!this.menu.page, day: DQ.dayTime(this.set.day, g.s.play) };
+      if (scene.menu) { this.menu.frame(dt); this.sound.frame(g, dt, false, scene); this.heard = null; return; }
       if (!this.paused) {
         this.acc = Math.min(this.acc + dt, 5 * DQ.DT);
         while (this.acc >= DQ.DT) { this.acc -= DQ.DT; this.step(); }
@@ -141,7 +174,7 @@
         if (this.saveT > 12) { this.saveT = 0; this.save(); }
       }
       this.view.draw(g, this.paused ? 0 : dt, {
-        day: DQ.dayTime(this.set.day, g.s.play),
+        day: scene.day,
         stick: this.drag && !this.drag.mouse ? this.drag : null,
         guide: g.s.fuel < g.st.fuel * 0.35 || g.cargoCount >= g.st.cargo || (g.s.tut === 2),
         // geniş ekranda baza paneli sağdadır: kamera binaları solda saxlayır
@@ -149,7 +182,9 @@
         camShift: g.docked && window.innerHeight > window.innerWidth ? (this.ui.tab ? 36 : 12) : 0,
       });
       this.ui.frame(dt);
-      this.sound.frame(g, dt, !this.paused);
+      this.sound.frame(g, dt, !this.paused, scene);
+      const song = this.sound.playing;
+      if (song && song !== this.heard) { this.heard = song; if (!this.paused) this.ui.toast('♪ ' + DQ.t('song_' + song)); }
     }
 
     step() {
@@ -158,7 +193,7 @@
       g.update(this.direction());
       if (hadFuel && s.fuel <= 0) this.ui.toast(DQ.t('e_empty'), 'warn');
       if (s.tut === 0 && g.depth > 2) s.tut = 1;
-      else if (s.tut === 1 && g.cargoCount >= 15) s.tut = 2;
+      else if (s.tut === 1 && g.cargoCount >= 8) s.tut = 2;
       else if (s.tut < 3 && g.docked && Object.keys(s.store).length) s.tut = 3;
       else if (s.tut === 3 && s.money > 0) s.tut = 4;
 
@@ -172,7 +207,7 @@
           else if (e.type === 'boom') navigator.vibrate([80, 40, 160]);
         }
         if (e.type === 'home') this.view.cam.set = false;
-        if (e.type === 'dock' || e.type === 'quota' || e.type === 'layer') this.saveT = 99;
+        if (e.type === 'dock' || e.type === 'quota' || e.type === 'layer' || e.type === 'chest') this.saveT = 99;
       }
     }
   }

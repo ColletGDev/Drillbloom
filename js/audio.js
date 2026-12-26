@@ -3,7 +3,7 @@
   'use strict';
 
   class Sound {
-    constructor() { this.ctx = null; this.sfx = 0.7; this.music = 0.4; this.combo = 0; this.comboT = 0; this.next = 0; this.step = 0; }
+    constructor() { this.ctx = null; this.sfx = 0.7; this.music = 0.4; this.combo = 0; this.comboT = 0; this.energy = 0; this.nature = 2; }
 
     // Brauzer səsə yalnız ilk toxunuşdan sonra icazə verir
     unlock() {
@@ -17,6 +17,7 @@
       const len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       this.noise = buf;
+      this.score = new DQ.Music(c, this.mus);
       const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
       this.band = c.createBiquadFilter(); this.band.type = 'bandpass'; this.band.frequency.value = 500; this.band.Q.value = 0.8;
       this.digGain = c.createGain(); this.digGain.gain.value = 0;
@@ -53,7 +54,11 @@
       s.connect(f).connect(g).connect(this.out); s.start(t, Math.random()); s.stop(t + dur);
     }
 
-    frame(game, dt, active) {
+    // Açıq çalan mahnı; keçid zamanı və musiqi bağlı olanda null
+    get playing() { const m = this.score; return m && this.music > 0 && m.id === m.want ? m.id : null; }
+
+    // now: { song: seçilmiş mahnı və ya 'auto', menu, day }
+    frame(game, dt, active, now) {
       if (!this.ctx) return;
       const t = this.ctx.currentTime, hard = Math.min(9, game.digHard);
       const speed = Math.hypot(game.vx, game.vy);
@@ -62,50 +67,71 @@
       this.engGain.gain.setTargetAtTime(active && game.s.fuel > 0 ? 0.03 + Math.min(0.05, speed * 0.0018) : 0, t, 0.08);
       this.eng.frequency.setTargetAtTime(44 + speed * 0.9 + game.dig * 14, t, 0.08);
       this.comboT -= dt; if (this.comboT < 0) this.combo = 0;
-      this.tune(t);
+      if (active) this.ambient(game, dt, now.day);
+
+      const s = game.s, m = this.score, dig = active ? game.dig : 0;
+      this.energy += (dig - this.energy) * Math.min(1, dt * (dig > this.energy ? 2 : 0.5)); // tez qızışır, yavaş sakitləşir
+      m.want = now.song !== 'auto' ? now.song : now.menu ? 'menu' : s.song || DQ.nextSong(s.layer);
+      if (this.music <= 0) return;
+      m.mix({
+        menu: !active, home: game.docked, energy: this.energy, water: active && game.inWater, boost: active && s.boost,
+        danger: active && !game.docked && (s.fuel < game.st.fuel * 0.15 || s.hull < game.st.hull * 0.4),
+      });
+      m.tick(t);
     }
 
-    // Sakit pentatonik fon: hər qatın öz tonu
-    tune(t) {
-      if (this.music <= 0) return;
-      if (this.next < t) this.next = t + 0.05;
-      if (this.next > t + 0.2) return;
-      const c = this.ctx, scale = [0, 3, 5, 7, 10, 12, 15];
-      const root = [110, 98, 123.5, 82.4, 92.5][(DQ.app ? DQ.app.game.s.layer : 0) % 5];
-      const play = (f, dur, vol, type) => {
-        const o = c.createOscillator(), g = c.createGain();
-        o.type = type; o.frequency.value = f;
-        g.gain.setValueAtTime(0.0001, this.next); g.gain.exponentialRampToValueAtTime(vol, this.next + 0.03);
-        g.gain.exponentialRampToValueAtTime(0.0001, this.next + dur);
-        o.connect(g).connect(this.mus); o.start(this.next); o.stop(this.next + dur + 0.05);
-      };
-      if (this.step % 16 === 0) play(root / 2, 5.5, 0.16, 'triangle');
-      if (this.step % 16 === 8) play(root * 0.75, 4.5, 0.1, 'triangle');
-      if (Math.random() < 0.42) play(root * 2 * Math.pow(2, scale[Math.floor(Math.random() * scale.length)] / 12), 1.6, 0.06, 'sine');
-      this.step++;
-      this.next += 0.36;
+    // Ətrafın öz səsi: evdə gündüz quş, gecə cırcırama; şaxtada damcı, isti qatda gurultu
+    ambient(game, dt, day) {
+      this.nature -= dt;
+      if (this.nature > 0) return;
+      const r = Math.random;
+      if (game.docked && (day < 0.2 || day > 0.8)) {
+        for (let i = 0; i < 4; i++) this.tone(4100, 0.035, 'sine', 0.02, 0, i * 0.055);
+        this.nature = 0.9 + r() * 1.6;
+      } else if (game.docked) {
+        const f = 2100 + r() * 1300, n = 2 + Math.floor(r() * 3);
+        for (let i = 0; i < n; i++) this.tone(f * (1 + r() * 0.25), 0.09, 'sine', 0.025, i % 2 ? 0.75 : 1.3, i * 0.13);
+        this.nature = 2.5 + r() * 5;
+      } else if (game.s.layer > 2 && r() < 0.5) {
+        this.hiss(0.95, 85, 0.3); this.nature = 3 + r() * 5;
+      } else {
+        const f = 800 + r() * 700;
+        [0.04, 0.018, 0.008].forEach((v, i) => this.tone(f, 0.08, 'sine', v, 1.7, i * 0.17)); // damcı və əks-sədası
+        this.nature = 2.5 + r() * 6;
+      }
     }
+
+    // Çalan mahnının tonunda ardıcıl səslər: pillələr, uzunluq, dalğa, səs, aralıq, gecikmə, oktava
+    run(degs, dur, type, vol, gap, delay = 0, oct = 1) { degs.forEach((d, i) => this.tone(this.score.hz(d, oct), dur, type, vol, 0, delay + i * gap)); }
 
     event(e) {
+      if (!this.ctx) return;
       switch (e.type) {
-        case 'pickup': {
-          this.combo = Math.min(24, this.combo + 1); this.comboT = 0.5;
-          if (this.combo % 2) this.tone(420 * Math.pow(2, this.combo / 24) + e.b * 25, 0.07, 'square', 0.035);
+        case 'pickup': { // ardıcıl yığanda səslər mahnının qammasında yuxarı qalxır
+          this.combo = Math.min(20, this.combo + 1); this.comboT = 0.5;
+          if (this.combo % 2) this.tone(this.score.penta((this.combo >> 1) + (e.b > 5 ? 2 : 0)), 0.07, 'square', 0.035);
           break;
         }
         case 'level':
           if (DQ.drillTier(e.a) > DQ.drillTier(e.a - 1)) { // təkamül: metal şaqqıltısı və yüksələn akkord
             this.hiss(0.5, 2600, 0.25); this.tone(140, 0.5, 'sawtooth', 0.1, 4);
-            [0, 7, 12, 16, 19, 24].forEach((n, i) => this.tone(294 * Math.pow(2, n / 12), 0.4, 'square', 0.06, 0, 0.15 + i * 0.08));
+            this.run([0, 4, 7, 9, 11, 14], 0.4, 'square', 0.06, 0.08, 0.15, 0);
             break;
           }
-          [0, 4, 7, 12].forEach((n, i) => this.tone(392 * Math.pow(2, n / 12), 0.22, 'square', 0.07, 0, i * 0.07)); break;
-        case 'sold': [0, 5, 9, 12, 17].forEach((n, i) => this.tone(660 * Math.pow(2, n / 12), 0.12, 'triangle', 0.12, 0, i * 0.045)); break;
-        case 'bought': this.tone(220, 0.16, 'sawtooth', 0.07, 2.6); this.tone(880, 0.2, 'triangle', 0.1, 0, 0.1); break;
-        case 'quota': case 'won': [0, 4, 7, 12, 16, 19].forEach((n, i) => this.tone(330 * Math.pow(2, n / 12), 0.4, 'triangle', 0.12, 0, i * 0.1)); break;
-        case 'promo': [0, 4, 7, 12, 16, 19, 24].forEach((n, i) => this.tone(392 * Math.pow(2, n / 12), 0.3, 'square', 0.06, 0, i * 0.07)); break;
+          this.run([0, 2, 4, 7], 0.22, 'square', 0.07, 0.07); break;
+        case 'sold': this.run([0, 2, 4, 7, 9], 0.12, 'triangle', 0.12, 0.045); break;
+        case 'bought': this.tone(220, 0.16, 'sawtooth', 0.07, 2.6); this.run([7], 0.2, 'triangle', 0.1, 0, 0.1); break;
+        case 'quota': case 'won': this.run([0, 2, 4, 7, 9, 11], 0.4, 'triangle', 0.12, 0.1, 0, 0); break;
+        case 'promo': this.run([0, 2, 4, 7, 9, 11, 14], 0.3, 'square', 0.06, 0.07); break;
         case 'rocket': this.tone(500, 0.5, 'sine', 0.05, 3.2); break;
         case 'firework': this.hiss(0.8, 420, 0.4); this.tone(110, 0.35, 'triangle', 0.2, 0.4); this.hiss(0.5, 5200, 0.06); break;
+        case 'order': this.run([4, 7], 0.2, 'triangle', 0.1, 0.14); break;
+        case 'orderdone': this.run([0, 2, 4, 7, 9], 0.16, 'triangle', 0.12, 0.06); break;
+        case 'orderlate': this.tone(300, 0.25, 'triangle', 0.08, 0.6); break;
+        case 'chest': this.hiss(0.25, 900, 0.2); this.run([0, 2, 4, 6, 8, 11], 0.35, 'square', 0.05, 0.07, 0.1); break;
+        case 'throw': this.tone(150 + Math.random() * 60, 0.09, 'triangle', 0.12, 0.5, 0.2); this.hiss(0.25, 900, 0.06); break;
+        case 'ingot': this.tone(this.score.hz(4 + Math.floor(Math.random() * 3), 2), 0.18, 'sine', 0.06); break;
+        case 'lift': this.tone(90, 0.85, 'sawtooth', 0.05, 1.5); this.hiss(0.8, 500, 0.08); break;
         case 'delivered': this.tone(520, 0.12, 'triangle', 0.1, 1.4); break;
         case 'dock': if (e.a) this.hiss(0.35, 700, 0.18); break;
         case 'lowfuel': this.tone(740, 0.14, 'square', 0.06); this.tone(740, 0.14, 'square', 0.06, 0, 0.22); break;

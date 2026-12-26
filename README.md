@@ -1,4 +1,6 @@
-# Dərin Qaz
+# Drillbloom
+
+![Əsas menyu](docs/menyu.jpg)
 
 Piksel-fizikalı qazma oyunu. Qazıcını sür, filiz yığ, külçə ərit, sat, gücləndir və daha dərinə en.
 Telefonda və kompüterdə brauzerdə işləyir. Reklam yoxdur, internet lazım deyil.
@@ -11,26 +13,39 @@ Telefonda və kompüterdə brauzerdə işləyir. Reklam yoxdur, internet lazım 
 |---|---|---|
 | ![Buzlaq](docs/buzlaq.jpg) | ![Maqma](docs/maqma.jpg) | ![Kristal nüvə](docs/nuve.jpg) |
 
+| Anbar | Soba | Kvota xəritəsi |
+|---|---|---|
+| ![Anbar](docs/anbar.jpg) | ![Soba](docs/soba.jpg) | ![Kvota xəritəsi](docs/kvota.jpg) |
+
+![Xəzinə otağı](docs/xezine.jpg)
+
 ## Necə oynanır
 
 - **Telefon:** barmağını basıb sürüşdür.
-- **Kompüter:** siçanı basılı saxla, qazıcı ona tərəf gedir. WASD və oxlar da işləyir, `Esc` ayarları açır.
+- **Kompüter:** siçanı basılı saxla, qazıcı ona tərəf gedir. WASD və oxlar da işləyir, `Esc` ayarları açır, menyuda yuxarı-aşağı oxları düymələri seçir.
 - Filiz damarını qır, parçalar özü qazıcıya uçur. Yük dolanda və ya yanacaq azalanda yuxarı qayıt.
-- Evdə sat, sobada külçə ərit (4 filiz + 1 kömür), qazıcını gücləndir.
-- Kvotanı ödə, dibdəki lay açılsın və növbəti qata en.
+- Evdə rəflərdən sat, filizi sobaya at və külçə ərit (4 filiz + 1 kömür), qazıcını gücləndir.
+- Müştəri gələndə sifarişini yığ: vaxtında gətirsən, bazardan 60% baha alır. "Hamısını sat" onun filizinə toxunmur.
+- Şaxta xəritəsində kvotanı ödə, dibdəki lay açılsın və növbəti qata en.
 
 ## Nə var
 
+- Əsas menyu: gecə-gündüz dəyişən canlı fon və öz qazıcın
 - 5 fərqli qat, sonra getdikcə çətinləşən sonsuz Uçurum
 - Axan su və lava, tökülən qum; su ilə lava birləşəndə obsidian yaranır
 - 10 filiz, 5 külçə, 45 saniyədən bir dəyişən birja qiymətləri
+- Sifarişlər: hər müştərinin öz istəyi və gözləmə vaxtı var
+- Hər şaxtada daş otaqda gizlənmiş 2-3 xəzinə sandığı: pul, evə qədər 2.5 dəfə güc və ya qazıcıya nadir rəng (6 rəng)
+- Daş torpaqdan, bərk daş isə daşdan yavaş qazılır: yolunu seçmək lazımdır
 - 9 təkmilləşdirmə; emalatxanadakı sxem hər birinin qazıcının harasını gücləndirdiyini göstərir
+- Hər gücləndirmə qazıcının özündə görünür: soplolar, çən, yük qutusu, maqnit, lampalar, zireh və pərlərin ucu səviyyə ilə dəyişir
 - Qazıcının pərləri 5, 10, 15, 20 və 30-cu səviyyədə yenilənir: paslı dəmirdən plazmaya
 - Pərlər sərt daşda qızarır, suda buxarlanıb soyuyur
 - Yanacaq bitəndə qazıcı yavaş da olsa qazır; ilişəndə "Evə qayıt" var (yükün yarısı itir)
 - Soba oyun bağlı olanda da işləyir (ən çox 2 saat)
 - Gün dövrü: səhər, gündüz, qürub, gecə. Ayarlarda sevdiyin vaxtda saxlaya bilərsən
 - 8 dil: Azərbaycan, ingilis, türk, rus, ispan, alman, fransız, portuqal
+- 9 mahnı: hər yeni şaxtada başqası çalır, istəsən ayarlardan birini seçirsən. Musiqi oyuna uyğunlaşır: evdə sakit, qazanda zərbli, suyun altında boğuq, yanacaq bitəndə həyəcanlı
 - Avtomatik yadda saxlama
 
 ## İşə salmaq
@@ -56,11 +71,14 @@ Repo-da **Settings → Pages → Deploy from a branch → main / (root)** seç. 
 |---|---|
 | `js/config.js` | Bütün balans: filizlər, qatlar, qiymətlər, təkmilləşdirmələr |
 | `js/world.js` | Dünyanın yaradılması, su/lava/qum fizikası, yaddaş formatı |
-| `js/game.js` | Qazma, yanacaq, yük, soba, satış, kvota (DOM-suz) |
+| `js/game.js` | Qazma, yanacaq, yük, soba, satış, kvota, sifariş, xəzinə (DOM-suz) |
 | `js/render.js` | Görüntü; bütün qrafika kodla çəkilir |
+| `js/menu.js`, `js/logo.js` | Əsas menyu, onun fonu və loqo |
 | `js/drill.js` | Qazıcının 6 mərhələsi və üstünə taxılan hissələr |
-| `js/audio.js` | Səslər və musiqi, WebAudio ilə yaradılır |
+| `js/music.js` | Mahnıların notları və onları çalan mühərrik |
+| `js/audio.js` | Səs effektləri, WebAudio ilə yaradılır |
 | `js/ui.js`, `js/icons.js` | İnterfeys və piksel ikonlar |
+| `js/scenes.js` | Panellərin səhnələri: anbar rəfləri, kərpic soba, şaxta xəritəsi |
 | `js/lang.js`, `js/i18n.js` | 8 dildə yazılar və tərcümə köməkçiləri |
 | `tools/make-font.js` | Piksel rəqəm şriftini yaradır (`css/numbers.css`) |
 | `tests/` | Məntiq testləri və oyunu özü oynayan balans botu |
@@ -73,8 +91,8 @@ npm run bot     # bot 5 qatı keçir və vaxtları yazır
 ## In English
 
 A pixel-physics digging game for phones and desktop browsers. Drag to steer, break ore, smelt, sell, upgrade,
-fill the quota and drill down to the next layer. No ads, works offline. Open `index.html` to play;
-the language follows your browser and can be changed in the settings (gear icon).
+serve customer orders, hunt for buried treasure chests, fill the quota and drill down to the next layer. No ads, works offline. Open `index.html` to play;
+the language follows your browser and can be changed in the settings.
 
 ## İlham
 

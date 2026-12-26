@@ -1,13 +1,15 @@
 // HTML interfeysi: göstəricilər, baza paneli, ayarlar.
 (function (DQ) {
   'use strict';
-  const { t, ORES, ITEMS, icon, itemIcon, headIcon } = DQ;
+  const { t, ORES, ITEMS, icon, itemIcon, headIcon, Scenes } = DQ;
   const $ = id => document.getElementById(id);
 
   // Emalatxana sxemi: ikon hansı tərəfdədir və qazıcının harasını göstərir (vahid: radius, burun aşağı)
   const LEFT = ['engine', 'tank', 'cargo', 'magnet'], RIGHT = ['armor', 'power', 'size', 'light'];
-  const SPOT = { engine: [-0.32, -0.68], tank: [-0.36, -0.3], cargo: [-0.2, 0.06], magnet: [-0.42, 0.4], armor: [0.42, -0.42], power: [0.95, -0.12], size: [1.3, 0.3], light: [0.17, 0.47] };
+  const SPOT = { engine: [-0.2, -0.78], tank: [-0.43, -0.2], cargo: [0, -0.34], magnet: [-0.45, 0.4], armor: [0.52, -0.42], power: [0.95, -0.12], size: [1.3, 0.3], light: [0.17, 0.46] };
   const DAYS = ['auto', 'dawn', 'day', 'sunset', 'night'];
+
+  const clock = sec => { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); };
 
   class UI {
     constructor(app) {
@@ -16,6 +18,9 @@
       this.seen = {};
       this.refresh = 0;
       this.pick = 'power'; this.clock = 0; this.flash = 0; // emalatxanada seçilən hissə
+      this.box = '';                     // anbarda seçilən yeşik
+      this.bits = []; this.ping = 0;     // səhnədə uçan filiz, külçə, pul
+      this.pour = null; this.trip = null; // basılı saxlayıb atmaq; liftlə qata getmək
       document.querySelectorAll('[data-i]').forEach(e => { e.innerHTML = icon(e.dataset.i); });
       $('gear').innerHTML = icon('gear');
       $('gear').onclick = () => app.settings(true);
@@ -24,20 +29,32 @@
         const b = e.target.closest('[data-act]');
         if (b && !b.disabled) this.act(b.dataset.act, b.dataset.id);
       };
-      $('modal').onclick = e => {
+      // Filizi basılı saxlayanda dalbadal atılır; barmaq qalxanda oyun saxlanılır
+      $('sheet').addEventListener('pointerdown', e => {
+        const b = e.target.closest('[data-act="throw"]');
+        if (b && !b.disabled && !e.button) this.pour = { id: b.dataset.id, t: 0.4, n: 0 };
+      });
+      for (const e of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(e, () => { if (this.pour && this.pour.n) app.save(); this.pour = null; });
+      $('sheet').addEventListener('contextmenu', e => e.preventDefault());
+      for (const id of ['modal', 'menu']) this.controls($(id)); // ayarlar həm oyunda, həm menyudadır
+      this.texts();
+    }
+
+    controls(box) {
+      const app = this.app;
+      box.addEventListener('click', e => {
         const b = e.target.closest('[data-act]');
         if (b) this.act(b.dataset.act, b.dataset.id);
-      };
-      $('modal').oninput = e => {
+      });
+      box.oninput = e => {
         const s = app.set;
         if (e.target.name === 'promo') { $('promobad').textContent = ''; return; }
         if (e.target.name === 'sfx') s.sfx = e.target.value / 100;
         if (e.target.name === 'music') s.music = e.target.value / 100;
         app.applySettings();
       };
-      $('modal').onchange = e => { if (e.target.name === 'lang') this.act('lang', e.target.value); };
-      $('modal').onsubmit = e => { e.preventDefault(); this.promo(e.target.elements.promo); };
-      this.texts();
+      box.onchange = e => { if (e.target.name === 'lang' || e.target.name === 'song') this.act(e.target.name, e.target.value); };
+      box.onsubmit = e => { e.preventDefault(); this.promo(e.target.elements.promo); };
     }
 
     promo(input) {
@@ -50,7 +67,7 @@
       }
       input.blur(); // telefonda klaviatura bağlansın, fişənglər görünsün
       this.open(null);
-      this.app.settings(false);
+      this.app.start();
     }
 
     texts() {
@@ -74,29 +91,39 @@
       this.app.sound.event({ type: 'click' });
       if (a === 'tab') this.open(this.tab === id ? null : id);
       else if (a === 'close') this.open(null);
-      else if (a === 'sellall') { if (g.sellAll() && s.tut === 3) s.tut = 4; }
-      else if (a === 'sell') { if (g.sell(id) && s.tut === 3) s.tut = 4; }
+      else if (a === 'sellall') { this.coins(Object.keys(s.store).filter(k => !s.keep[k])); if (g.sellAll() && s.tut === 3) s.tut = 4; }
+      else if (a === 'sell' || a === 'sell10') { this.coins([id]); if (g.sell(id, false, a === 'sell' ? undefined : 10) && s.tut === 3) s.tut = 4; }
+      else if (a === 'crate') this.box = id;
       else if (a === 'keep') { if (s.keep[id]) delete s.keep[id]; else s.keep[id] = true; }
       else if (a === 'pick') this.pick = id;
       else if (a === 'buy') { if (g.buy(id)) { this.flash = 1; if (s.tut === 4) s.tut = 5; } }
-      else if (a === 'smelt') s.smelt[id] = s.smelt[id] === false;
+      else if (a === 'throw') { this.toss(id, 1); this.app.save(); return; }
+      else if (a === 'throwall') { const got = g.loadAll(); for (const k in got) this.drop(k, got[k]); }
+      else if (a === 'unload') g.unload(id);
       else if (a === 'deliver') g.deliver();
-      else if (a === 'travel') { g.goLayer(+id); this.open(null); }
+      else if (a === 'order') g.fillOrder();
+      else if (a === 'skin') s.skin = id;
+      else if (a === 'travel') { this.travel(+id); return; }
       else if (a === 'resume') this.app.settings(false);
-      else if (a === 'lang') { this.app.set.lang = id; this.app.applySettings(); this.texts(); this.modal(); }
-      else if (a === 'day') { this.app.set.day = id; this.app.applySettings(); this.modal(); }
-      else if (a === 'vibro') { this.app.set.vibro = !this.app.set.vibro; this.app.applySettings(); this.modal(); }
-      else if (a === 'reset') { this.confirm('reset', 'resetAsk', 'reset', () => this.app.reset()); return; }
+      else if (a === 'lang') { this.app.set.lang = id; this.app.applySettings(); this.texts(); this.panel(); }
+      else if (a === 'song') { this.app.set.song = id; this.app.applySettings(); }
+      else if (a === 'day') { this.app.set.day = id; this.app.applySettings(); this.panel(); }
+      else if (a === 'vibro') { this.app.set.vibro = !this.app.set.vibro; this.app.applySettings(); this.panel(); }
+      else if (a === 'mainmenu') { this.app.toMenu(); return; }
       this.dock(); this.render();
       this.app.save();
     }
 
     open(tab) {
-      this.tab = tab;
+      this.tab = tab; this.bits = []; this.pour = this.trip = null;
+      const st = this.app.game.s.store;
+      if (tab === 'store' && !st[this.box]) this.box = Object.keys(st).sort((a, b) => ITEMS[b].value - ITEMS[a].value)[0] || '';
       $('base').classList.toggle('open', !!tab);
       $('base').dataset.tab = tab || '';
       this.dock(); this.render();
-      if (tab) $('sheet').scrollTop = 0;
+      if (!tab) return;
+      const el = $('sheet'), next = el.querySelector('.lay.next'); // xəritədə açılacaq qat görünsün
+      el.scrollTop = next ? next.offsetTop + next.parentNode.offsetTop + next.offsetHeight + 130 - el.clientHeight : 0;
     }
 
     set(id, v, fn) { if (this.seen[id] !== v) { this.seen[id] = v; fn($(id), v); } }
@@ -123,10 +150,13 @@
       this.set('rescue', g.docked, (e, v) => { e.hidden = v; });
       this.set('base', g.docked, (e, v) => { e.classList.toggle('show', v); if (!v) this.open(null); else this.dock(); });
 
+      const o = g.docked ? null : s.order; // qazanda sifariş göstəricilərin altındadır
+      this.set('want', o ? this.wants(o, true) + `<em class="${o.until - s.play < 30 ? 'late' : ''}">${clock(o.until - s.play)}</em>` : '', (e, v) => { e.innerHTML = v; e.hidden = !v; });
+
       const tut = s.tut < 5 ? 'tut' + s.tut : '';
       this.set('hint', tut + DQ.lang, e => { e.textContent = tut ? t(tut) : ''; e.hidden = !tut; });
 
-      if (this.tab === 'shop' && g.docked) this.doll(dt);
+      if (this.tab && g.docked) { if (this.tab === 'shop') this.doll(dt); else this.paint(dt); }
 
       // Canlı rəqəmlər: siyahını yenidən qurmadan, düymələr itməsin deyə
       this.refresh -= dt;
@@ -138,9 +168,19 @@
       }
     }
 
-    signature() {
+    // Sifarişdəki filizlər: neçəsi var / neçəsi lazımdır
+    wants(o, bag) {
       const s = this.app.game.s;
-      return [this.tab, s.lv, Object.keys(s.store).join(), Math.floor(s.play / 45), s.maxLayer, s.layer, s.quotaDone, s.up.furnace,
+      return o.items.map(([id, n]) => {
+        const have = Math.min(n, (s.store[id] || 0) + (bag && s.cargo[id] || 0));
+        return `<span class="want${have >= n ? ' ok' : ''}">${itemIcon(id)}${have}/${n}</span>`;
+      }).join('');
+    }
+
+    signature() {
+      const g = this.app.game, s = g.s, o = s.order;
+      return [o ? o.until + ':' + o.items.map(i => s.store[i[0]] || 0) : '', this.tab, s.lv, Object.keys(s.store).join(), Math.floor(s.play / 45), s.maxLayer, s.layer, s.quotaDone, s.up.furnace,
+        this.tab === 'store' ? s.store[this.box] > 10 : this.tab === 'furnace' ? Object.keys(s.fire) + '/' + ORES.map(o => +(g.batches(o.id) > 0)).join('') + this.ready() : '',
         Object.keys(DQ.UPGRADES).map(id => +this.app.game.canBuy(id)).join('')].join('|');
     }
 
@@ -151,9 +191,10 @@
         let v;
         if (k === 'n') v = '×' + DQ.fmt(n);
         else if (k === 'gain') v = DQ.money(n * g.price(id).each);
+        else if (k === 'fire') v = DQ.fmt((g.s.fire[id] || 0) * DQ.ORES_PER_INGOT);
         else if (k === 'market') v = String(Math.ceil(g.marketLeft));
         else if (k === 'all') v = DQ.money(g.sellable());
-        else if (k === 'smelt') { e.style.transform = `scaleX(${Math.min(1, g.smeltT)})`; return; }
+        else if (k === 'order') v = g.s.order ? clock(g.s.order.until - g.s.play) : '';
         else if (k === 'state') v = this.smeltState();
         if (e.textContent !== v) e.textContent = v;
       });
@@ -161,7 +202,14 @@
 
     smeltState() {
       const g = this.app.game;
-      return g.smeltTarget() ? t('on') : t(g.s.store.coal ? 'smeltIdle' : 'smeltCoal');
+      if (g.smeltTarget()) return t('on') + ' · ' + clock(g.smeltLeft);
+      if (!ORES.some(o => o.smelt && g.spare(o.id) >= DQ.ORES_PER_INGOT)) return t('smeltIdle');
+      return t(g.spare('coal') ? 'feed' : 'smeltCoal');
+    }
+    // Sobanın yanında hansı külçə qalaqlanır: əriyənin özü, yoxsa ən bahalısı
+    ready() {
+      const g = this.app.game, st = g.s.store, now = g.smeltTarget();
+      return now && st[now + '_i'] ? now + '_i' : ORES.map(o => o.id + '_i').filter(id => st[id]).pop() || '';
     }
 
     dock() {
@@ -172,12 +220,15 @@
       const canGive = !g.s.quotaDone && q.some(x => x.have > 0 && x.done < x.need);
       const btn = (id, label, dot) =>
         `<button data-act="tab" data-id="${id}" class="tab${this.tab === id ? ' on' : ''}">${icon(id)}<span>${label}</span>${dot ? '<i class="dot"></i>' : ''}</button>`;
-      $('dock').innerHTML =
+      const o = g.s.order, ready = g.orderReady();
+      $('dock').innerHTML = (o ? `<button data-act="order" class="ticket${ready ? ' ready' : ''}" ${ready ? '' : 'disabled'}>${icon('order')}
+        <span class="grow"><small>${t(ready ? 'orderGive' : 'order')} <i data-live="order"></i></small><span class="wants">${this.wants(o)}</span></span><b class="n">${DQ.money(o.pay)}</b></button>` : '') +
         `<button data-act="sellall" class="sellall" ${g.sellable() ? '' : 'disabled'}><span>${t('sellAll')}</span><b class="n" data-live="all">${DQ.money(g.sellable())}</b></button>` +
         `<nav>${btn('store', t('store'))}${btn('shop', t('shop'), canShop)}` +
         `${btn('furnace', t('furnaceTab'), g.canBuy('furnace') && !g.s.up.furnace)}` +
         `${btn('quota', g.s.quotaDone ? t('quota') + ' ✓' : t('quota') + ' ' + Math.floor(done / need * 100) + '%', canGive || g.s.quotaDone)}</nav>`;
       this.sig = this.signature();
+      this.live();
     }
 
     render() {
@@ -188,20 +239,54 @@
         <button data-act="close" class="x" aria-label="${t('close')}">×</button></header>` + this['tab_' + this.tab]();
       el.scrollTop = top;
       this.live();
-      if (this.tab === 'shop') this.doll(0);
+      if (this.tab === 'shop') this.doll(0); else this.paint(0);
     }
 
+    // --- anbar: taxta rəflər ---
     tab_store() {
       const g = this.app.game, s = g.s;
       const ids = Object.keys(s.store).sort((a, b) => ITEMS[b].value - ITEMS[a].value);
-      if (!ids.length) return `<p class="note">${t('storeEmpty')}</p>`;
-      return ids.map(id => {
-        const d = Math.round((g.price(id).mult - 1) * 100), keep = !!s.keep[id], hint = t(keep ? 'keepOn' : 'keepOff');
-        return `<div class="row">${itemIcon(id)}<div class="grow"><b data-live="n:${id}"></b>
-          <small>${DQ.itemName(id)} <span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'}${Math.abs(d)}%</span></small></div>
-          <button data-act="keep" data-id="${id}" class="lock${keep ? ' on' : ''}" title="${hint}" aria-label="${hint}">${icon(keep ? 'lock' : 'open')}</button>
-          <button data-act="sell" data-id="${id}" class="go" data-live="gain:${id}"></button></div>`;
-      }).join('');
+      const cols = this.cols = ids.length > 6 && $('sheet').clientWidth > 380 && innerHeight > 460 ? 4 : 3, rows = Math.max(2, Math.ceil(ids.length / cols));
+      this.shelf = ids;
+      if (!s.store[this.box]) this.box = ''; // satılandan sonra seçim özü başqa filizə keçmir: ikinci basış onu da satardı
+      const trend = id => { const d = Math.round((g.price(id).mult - 1) * 100); return `<i class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'}${Math.abs(d)}%</i>`; };
+      const shelves = `<div class="scene shelves" style="height:${rows * Scenes.ROW * 2}px;--c:${cols}"><canvas id="pic"></canvas>${ids.map(id =>
+        `<button data-act="crate" data-id="${id}" class="crate" aria-pressed="${id === this.box}" aria-label="${DQ.itemName(id)}">${g.ordered(id) ? icon('order', 'l') : ''}${s.keep[id] ? icon('lock', 'r') : ''}
+          <span class="tag" data-live="n:${id}"></span></button>`).join('')}</div>`;
+      if (!ids.length) return `<div class="shop">${shelves}<p class="note">${t('storeEmpty')}</p></div>`;
+      const id = this.box;
+      if (!id) return `<div class="shop">${shelves}<div class="foot"><p class="note pickbox">${t('pickBox')}</p></div></div>`;
+      const each = g.price(id).each, need = g.ordered(id), keep = !!s.keep[id];
+      return `<div class="shop">${shelves}<div class="foot"><div class="deal">${itemIcon(id)}<div class="grow"><b>${DQ.itemName(id)}</b>
+          <small>${each < 10 ? '$' + each.toFixed(1) : DQ.money(each)} ${trend(id)}${need ? ` <span class="held" title="${t('order')}">${icon('order')}${need}</span>` : ''}</small></div>
+          <button data-act="keep" data-id="${id}" class="hold${keep ? ' on' : ''}" aria-pressed="${keep}">${icon(keep ? 'lock' : 'open')}${t(keep ? 'keepOn' : 'keepOff')}</button></div>
+        <div class="duo">${s.store[id] > 10 ? `<button data-act="sell10" data-id="${id}" class="wide flat"><span>${t('sell')} ×10</span><b class="n">${DQ.money(each * 10)}</b></button>` : ''}
+          <button data-act="sell" data-id="${id}" class="wide"><span>${t('sell')} <i data-live="n:${id}"></i></span><b class="n" data-live="gain:${id}"></b></button></div></div></div>`;
+    }
+    pic_store(w, h) {
+      const st = this.app.game.s.store;
+      Scenes.store(w, h, { boxes: this.shelf.map((id, i) => ({ id, n: st[id] || 0, x: Math.round((i % this.cols + 0.5) * w / this.cols), row: Math.floor(i / this.cols), on: id === this.box })) });
+    }
+    coins(ids) { // satılan yeşiklərdən pul sıçrayır
+      if (this.tab !== 'store') return;
+      const w = $('pic').width / 2;
+      for (const id of ids) {
+        const i = this.shelf.indexOf(id);
+        for (let k = 0; i >= 0 && k < 5; k++) this.bits.push({ k: 'coin', t: -k * 0.03, x: (i % this.cols + 0.5) * w / this.cols + (Math.random() - 0.5) * 20, y: Math.floor(i / this.cols) * Scenes.ROW + 18, vx: (Math.random() - 0.5) * 60, vy: -70 - Math.random() * 50 });
+      }
+    }
+
+    // Anbar, soba və xəritənin kətanı eynidir: #pic
+    paint(dt) {
+      const c = $('pic');
+      if (!c) return;
+      this.clock += dt; this.ping -= dt;
+      if (this.pour) this.pouring(dt);
+      Scenes.paint(c, (w, h) => {
+        this['pic_' + this.tab](w, h, dt);
+        this.bits = this.bits.filter(b => Scenes.bit(b, dt, w, h, this.app.game.s.up.furnace));
+      });
+      if (this.trip && this.trip.t >= 1) this.leave(this.trip.to);
     }
 
     // Seçilən təkmilləşdirmə: adı, indi → sonra və bir düymə
@@ -236,7 +321,16 @@
       const next = L[tier + 1], part = next ? (xp(L[tier], s.lv) + s.xp) / xp(L[tier], next) : 1;
       return `<h3>${t('heads')}</h3><p class="note">${t('headsHint')}</p><div class="heads">${L.map((lv, i) =>
         `<div class="${i === tier ? 'now' : i > tier ? 'off' : ''}" title="${t('tier' + i)}">${headIcon(i)}<b>${lv}</b></div>`).join('')}</div>
-        <div class="bar big"><div class="fill xp" style="transform:scaleX(${part.toFixed(3)})"></div></div>`;
+        <div class="bar big"><div class="fill xp" style="transform:scaleX(${part.toFixed(3)})"></div></div>${this.skins()}`;
+    }
+
+    // Xəzinədən çıxan gövdə rəngləri; tapılmayanlar bağlıdır
+    skins() {
+      const s = this.app.game.s, own = DQ.Drill.LOOKS[DQ.drillTier(s.lv)];
+      return `<h3>${t('skins')}</h3><p class="note">${t('skinsHint')}</p><div class="skins">${['', ...Object.keys(DQ.SKINS)].map((id, i) => {
+        const c = DQ.SKINS[id] || own, has = !id || s.skins.includes(id), on = s.skin === id;
+        return `<button data-act="skin" data-id="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}" aria-label="${t('skins')} ${i + 1}" ${has ? `style="--a:${c.hullL};--b:${c.hull};--c:${c.hullD}"` : 'disabled'}>${has ? '' : icon('lock')}</button>`;
+      }).join('')}</div>`;
     }
 
     // Böyük qazıcı: seçilən ikondan hissəyə xətt gedir, alınandan sonrakı görünüş yanıb-sönür
@@ -244,14 +338,15 @@
       const c = $('doll');
       if (!c || !c.clientWidth) return;
       const w = c.clientWidth >> 1, h = c.clientHeight >> 1, g = c.getContext('2d'), s = this.app.game.s, id = this.pick;
-      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      if (c.width !== w * 2 || c.height !== h * 2) { c.width = w * 2; c.height = h * 2; }
+      g.setTransform(2, 0, 0, 2, 0, 0); // qazıcı incə, xətlər iri piksellə
       this.clock += dt; this.flash = Math.max(0, this.flash - dt * 2);
       const u = DQ.UPGRADES[id], more = this.clock % 1.2 > 0.5 && !(u.max && s.up[id] >= u.max);
       const up = more ? Object.assign({}, s.up, { [id]: s.up[id] + 1 }) : s.up, cx = w >> 1, cy = (h >> 1) - 2;
-      const R = Math.min(6.2 + 0.35 * up.size, w / 11.4), k = R * DQ.Drill.S;
-      const spr = DQ.Drill.sprite({ tier: DQ.drillTier(s.lv), R, face: Math.PI / 2, spin: this.clock * 0.5, open: 1, heat: 0, grow: 1, thrust: id === 'engine', dead: false, time: this.clock, up });
+      const R = Math.min(6.2 + 0.35 * up.size, w / 11.4), k = R * 4;
+      const spr = DQ.Drill.sprite({ tier: DQ.drillTier(s.lv), skin: s.skin, R, face: Math.PI / 2, spin: this.clock * 0.5, open: 1, heat: 0, grow: 1, thrust: id === 'engine', dead: false, time: this.clock, up }, 8);
       g.clearRect(0, 0, w, h);
-      g.drawImage(spr, cx - spr.width / 2, cy - spr.height / 2);
+      g.drawImage(spr, cx - spr.width / 4, cy - spr.height / 4, spr.width / 2, spr.height / 2);
 
       if (id === 'size') { // enini göstərən ölçü xətti
         const q = Math.round(k * 1.34), y = Math.round(cy + k * 1.34) + 5;
@@ -273,56 +368,111 @@
       }
     }
 
+    // --- soba: filizə toxun, yuxarıdan düşsün ---
     tab_furnace() {
-      const g = this.app.game, s = g.s, now = g.smeltTarget() || 'copper';
+      const g = this.app.game, s = g.s, now = g.smeltTarget() || ORES.map(o => o.id).filter(id => ITEMS[id + '_i'] && s.store[id]).pop() || 'copper', out = this.ready();
+      const scene = `<div class="scene forge"><canvas id="pic"></canvas>${s.up.furnace && out ? `<span class="tag">${itemIcon(out)}<b data-live="n:${out}"></b></span>` : ''}</div>`;
       const recipe = `<div class="recipe">${itemIcon(now)}<b>4</b><i>+</i>${itemIcon('coal')}<b>1</b><i>→</i>${itemIcon(now + '_i')}<b class="up">×${DQ.INGOT_BONUS}</b></div>`;
-      if (!s.up.furnace) return recipe + this.upgradeBox('furnace') + `<p class="note">${t('smeltInfo')}</p>`;
-      const rows = ORES.filter(o => o.smelt && (s.store[o.id] || s.store[o.id + '_i'])).map(o => {
-        const on = s.smelt[o.id] !== false;
-        return `<div class="row melt">${itemIcon(o.id)}<b data-live="n:${o.id}"></b><i>→</i>${itemIcon(o.id + '_i')}<b data-live="n:${o.id}_i"></b><span class="grow"></span>
-          <button data-act="smelt" data-id="${o.id}" class="switch${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${DQ.itemName(o.id)}: ${t(on ? 'on' : 'off')}"><i></i></button></div>`;
-      }).join('');
-      return recipe + `<div class="smelt"><div class="bar big"><div class="fill hot" data-live="smelt"></div></div>
-        <div class="split"><span data-live="state"></span><span class="tick">${itemIcon('coal')}<b data-live="n:coal"></b></span></div></div>` +
-        rows + this.upgradeBox('furnace') + `<p class="note">${t('smeltInfo')}</p>`;
+      if (!s.up.furnace) return `<div class="shop"><div>${scene}</div><div>${recipe}${this.upgradeBox('furnace')}<p class="note">${t('smeltInfo')}</p></div></div>`;
+      const ores = ORES.filter(o => o.smelt && s.store[o.id]), inside = Object.keys(s.fire);
+      return `<div class="shop"><div>${scene}
+        <div class="split state"><span data-live="state"></span><span class="tick">${itemIcon('coal')}<b data-live="n:coal"></b></span></div>
+        ${ores.length ? `<div class="feed">${ores.map(o => `<button data-act="throw" data-id="${o.id}" aria-label="${DQ.itemName(o.id)}" ${g.batches(o.id) ? '' : 'disabled'}>${itemIcon(o.id)}<b data-live="n:${o.id}"></b>${g.ordered(o.id) ? icon('order') : ''}</button>`).join('')}</div>
+          <button class="wide" data-act="throwall" ${ores.some(o => g.batches(o.id)) ? '' : 'disabled'}>${t('throwAll')}</button>` : ''}
+        ${inside.length ? `<div class="inside"><span>${t('inside')}</span>${inside.map(id => `<button data-act="unload" data-id="${id}" title="${t('takeBack')}" aria-label="${t('takeBack')}: ${DQ.itemName(id)}">${itemIcon(id)}<b data-live="fire:${id}"></b><i>${inside.length > 2 ? '×' : t('takeBack')}</i></button>`).join('')}</div>` : ''}</div>
+        <div>${recipe}${this.upgradeBox('furnace')}<p class="note">${t('feedHint')} ${t('smeltInfo')}</p></div></div>`;
+    }
+    pic_furnace(w, h) {
+      const g = this.app.game, f = g.s.fire, on = !!g.smeltTarget(), out = this.ready(), ids = Object.keys(f);
+      const all = ids.reduce((a, k) => a + f[k], 0), load = ids.flatMap(k => Array(Math.ceil(f[k] * Math.min(1, 13 / all))).fill(k)).slice(0, 13);
+      Scenes.forge(w, h, { lv: g.s.up.furnace, on, t: this.clock, heat: !on ? 0 : g.st.smelt > 4 ? 0.9 + 0.1 * Math.sin(this.clock * 8) : g.smeltT, load, out: out && { id: out, n: g.s.store[out] } });
+    }
+    toss(id, n) {
+      n = this.app.game.load(id, n);
+      if (n) { this.drop(id, n); this.refresh = Math.min(this.refresh, 0.05); this.live(); }
+      return n;
+    }
+    drop(id, n) {
+      const a = this.bits.length;
+      for (let i = 0; i < Math.min(8, n * 2) && a + i < 50; i++) this.bits.push({ k: 'ore', id: i % 4 === 3 ? 'coal' : id, t: -(a + i) * 0.03, dx: Math.random() * 22 - 11 });
+      this.app.sound.event({ type: 'throw' });
+    }
+    pouring(dt) {
+      const p = this.pour;
+      p.t -= dt;
+      if (p.t > 0) return;
+      p.t = 0.09; p.n++;
+      if (!this.toss(p.id, Math.ceil(Math.pow(1.1, p.n)))) { this.pour = null; this.app.save(); }
     }
 
+    // --- kvota: şaxta xəritəsi ---
     tab_quota() {
-      const g = this.app.game, s = g.s, list = g.quotaList();
+      const g = this.app.game, s = g.s, list = g.quotaList(), top = s.maxLayer;
       const can = !s.quotaDone && list.some(q => q.have > 0 && q.done < q.need);
-      let h = `<p class="note">${t(s.quotaDone ? 'quotaOk' : 'quotaInfo')}</p>` +
-        list.map(q => `<div class="row">${itemIcon(q.id)}<div class="grow"><div class="split"><b>${DQ.itemName(q.id)}</b><em>${q.done}/${q.need}</em></div>
-          <div class="bar big"><div class="fill${q.done >= q.need ? ' xp' : ''}" style="transform:scaleX(${q.done / q.need})"></div></div></div></div>`).join('');
-      h += s.quotaDone ? `<button class="wide" data-act="travel" data-id="${s.maxLayer + 1}">${t('descend')}</button>`
-        : `<button class="wide" data-act="deliver" ${can ? '' : 'disabled'}>${t('deliver')}</button>`;
-      h += `<h3>${t('layers')}</h3><p class="note">${t('renewInfo')}</p>`;
-      for (let i = s.maxLayer; i >= Math.max(0, s.maxLayer - 7); i--) {
-        const here = i === s.layer, L = DQ.getLayer(i), col = c => `rgb(${c.join(',')})`;
-        h += `<div class="row slim"><i class="swatch" style="background:linear-gradient(${col(L.dirt)} 34%,${col(L.stone)} 34% 67%,${col(L.rock)} 67%)"></i>
-          <div class="grow"><b>${i + 1}. ${DQ.layerName(i)}</b>${here ? `<small>${t('here')}</small>` : ''}</div>
-          <button class="go flat" data-act="travel" data-id="${i}">${t(here ? 'renew' : 'travel')}</button></div>`;
+      const part = list.reduce((a, q) => a + q.done, 0) / list.reduce((a, q) => a + q.need, 0);
+      let rows = '';
+      for (let i = Math.max(0, top - 7); i <= Math.max(3, top + 2); i++) {
+        const here = i === s.layer, next = i === top + 1, name = `<b>${i + 1}. ${DQ.layerName(i)}</b>`;
+        rows += `<div class="lay${here ? ' here' : next ? ' next' : i > top ? ' far' : ''}" data-i="${i}"><div class="grow">${name}${here ? `<em>${t('here')}</em>` : ''}${next && !s.quotaDone ? `<div class="asks">${list.map(q => {
+          const give = Math.min(q.have, q.need - q.done);
+          return `<span class="${q.done >= q.need ? 'ok' : ''}" title="${DQ.itemName(q.id)}">${itemIcon(q.id)}${q.done}/${q.need}${give > 0 ? `<i class="up">+${give}</i>` : ''}</span>`;
+        }).join('')}</div>` : ''}</div>${i <= top ? `<button class="go flat" data-act="travel" data-id="${i}">${t(here ? 'renew' : 'travel')}</button>` : icon(next && s.quotaDone ? 'open' : 'lock')}</div>`;
       }
-      return h;
+      return `<div class="shop"><div class="scene map"><canvas id="pic"></canvas>${rows}</div>
+        <div class="foot"><p class="note">${t(s.quotaDone ? 'quotaOk' : 'quotaInfo')} ${t('renewInfo')}</p>${s.quotaDone ? `<button class="wide" data-act="travel" data-id="${top + 1}">${t('descend')}</button>`
+          : `<div class="give"><div class="grow"><b>${Math.floor(part * 100)}%</b><div class="bar big"><div class="fill" style="transform:scaleX(${part.toFixed(3)})"></div></div></div><button class="wide" data-act="deliver" ${can ? '' : 'disabled'}>${t('deliver')}</button></div>`}</div></div>`;
+    }
+    pic_quota(w, h, dt) {
+      const s = this.app.game.s, trip = this.trip, half = v => Math.round(v / 2);
+      const rows = [...document.querySelectorAll('.lay')].map(e => {
+        const i = +e.dataset.i, open = i <= s.maxLayer || (i === s.maxLayer + 1 && s.quotaDone), y = half(e.offsetTop);
+        return { i, y, h: half(e.offsetTop + e.offsetHeight) - y, open, dim: i === s.layer ? 0.85 : open ? 0.6 : i === s.maxLayer + 1 ? 0.45 : 0.25 };
+      });
+      const mid = i => { const r = rows.find(q => q.i === i); return r ? r.y + r.h / 2 : -20; };
+      const shut = rows.find(r => !r.open), from = mid(s.layer);
+      let y = from + Math.sin(this.clock * 1.6) * 3, face = Math.PI / 2;
+      if (trip) {
+        trip.t += dt / 0.9;
+        const k = Math.min(1, trip.t), to = mid(trip.to);
+        y = from + (to - from) * k * k * (3 - 2 * k);
+        if (to < from) face = -Math.PI / 2;
+      }
+      Scenes.map(w, h, { rows, seal: shut ? shut.y : null, t: this.clock, drill: { y, face, go: !!trip, tier: DQ.drillTier(s.lv), skin: s.skin, up: s.up } });
+    }
+    // Əvvəl xəritədə lift gedir, sonra qat dəyişir
+    travel(i) {
+      if (this.trip) return;
+      if (i === this.app.game.s.layer || matchMedia('(prefers-reduced-motion: reduce)').matches) return this.leave(i);
+      this.trip = { to: i, t: 0 };
+      this.app.sound.event({ type: 'lift' });
+    }
+    leave(i) { this.app.game.goLayer(i); this.open(null); this.app.save(); }
+
+    panel() { if (this.app.menu.page) this.app.menu.render(); else this.modal(); }
+    modal() {
+      const m = $('modal'), on = this.app.paused && !this.app.menu.page;
+      m.hidden = !on;
+      m.innerHTML = on ? `<div class="card" role="dialog" aria-label="${t('settings')}"><h2>${t('settings')}</h2>
+        ${this.settingsRows()}
+        <button class="wide" data-act="resume">${t('resume')}</button>
+        <button class="wide flat" data-act="mainmenu">${t('mainMenu')}</button></div>` : '';
     }
 
-    modal() {
-      const m = $('modal'), s = this.app.set;
-      m.hidden = !this.app.paused;
-      if (!this.app.paused) { m.innerHTML = ''; return; }
+    // Menyuda siyahılar ayrıca səhifədə açılır, oyunda isə adi seçimdir
+    settingsRows(inMenu) {
+      const s = this.app.set;
       const name = (i, key) => `<span class="name">${icon(i)}${t(key)}</span>`;
       const slider = key => `<label>${name(key === 'sfx' ? 'sound' : 'music', key)}<input type="range" name="${key}" min="0" max="100" value="${Math.round(s[key] * 100)}"></label>`;
-      m.innerHTML = `<div class="card" role="dialog" aria-label="${t('settings')}"><h2>${t('settings')}</h2>
-        ${slider('sfx')}${slider('music')}
-        <label>${name('globe', 'lang')}<select name="lang">${DQ.LANGS.map(l => `<option value="${l}"${l === s.lang ? ' selected' : ''}>${DQ.LANG_NAMES[l]}</option>`).join('')}</select></label>
+      const pick = (i, key, list, now, label) => `<label>${name(i, key)}${inMenu ? `<button class="pickl" type="button" data-go="${key}s">${label(now)}</button>`
+        : `<select name="${key}">${list.map(v => `<option value="${v}"${v === now ? ' selected' : ''}>${label(v)}</option>`).join('')}</select>`}</label>`;
+      return `${slider('sfx')}${slider('music')}${pick('music', 'song', DQ.SONG_LIST, s.song, v => t('song_' + v))}${pick('globe', 'lang', DQ.LANGS, DQ.lang, v => DQ.LANG_NAMES[v])}
         ${navigator.vibrate ? `<label>${name('vibro', 'vibro')}<button data-act="vibro" class="switch${s.vibro ? ' on' : ''}" role="switch" aria-checked="${s.vibro}" aria-label="${t('vibro')}"><i></i></button></label>` : ''}
         <div class="split"><span>${t('dayTime')}</span><em>${t('d_' + s.day)}</em></div>
         <div class="seg">${DAYS.map(d => `<button data-act="day" data-id="${d}" class="${s.day === d ? 'on' : ''}" aria-pressed="${s.day === d}" aria-label="${t('d_' + d)}" title="${t('d_' + d)}">${icon('d_' + d)}</button>`).join('')}</div>
         <form class="promo"><label for="promo">${t('promo')}</label>
           <div><input id="promo" name="promo" type="text" placeholder="${t('promoHint')}" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
           <button>${t('promoGo')}</button></div><p id="promobad" role="alert"></p></form>
-        <button class="wide" data-act="resume">${t('resume')}</button>
-        <p class="note">${t('help')}</p>
-        <button class="danger" id="reset" data-act="reset"><span>${t('reset')}</span></button></div>`;
+        <p class="note">${t('help')}</p>`;
     }
 
     toast(msg, kind) {
@@ -352,8 +502,17 @@
       else if (e.type === 'home' && e.a === 'dead') this.toast(t('e_dead'), 'warn');
       else if (e.type === 'home' && e.a === 'rescue') this.toast(t('e_rescue', e.b), 'warn');
       else if (e.type === 'level' && DQ.drillTier(e.a) > DQ.drillTier(e.a - 1)) this.banner(t('e_evolve', e.a), t('tier' + DQ.drillTier(e.a)));
+      else if (e.type === 'order') this.toast(t('e_order'));
+      else if (e.type === 'orderdone') this.toast(t('e_orderdone', DQ.money(e.a)), 'good');
+      else if (e.type === 'orderlate') this.toast(t('e_orderlate'), 'warn');
+      else if (e.type === 'chest') this.banner(t('chest'), e.a === 'money' ? '+' + DQ.money(e.b) : t('c_' + e.a, e.b));
       else if (e.type === 'promo') { this.banner('+$' + e.a, e.b); this.app.save(); }
       else if (e.type === 'layer') this.banner(t('layerN', e.a + 1), DQ.layerName(e.a));
+      else if (e.type === 'smelted' && this.tab === 'furnace' && this.ping <= 0) {
+        this.ping = 0.25;
+        this.bits.push({ k: 'ingot', id: e.b, t: 0 });
+        this.app.sound.event({ type: 'ingot' });
+      }
       if (['dock', 'home', 'layer'].includes(e.type) && g.docked) { this.dock(); this.render(); }
     }
   }

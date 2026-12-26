@@ -2,9 +2,9 @@
 <html lang="az">
 <head>
 <meta charset="utf-8">
-<title>Dərin Qaz</title>
+<title>Drillbloom</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="description" content="Dərin Qaz: piksel-fizikalı qazma oyunu. Qaz, filiz yığ, ərit, sat və daha dərinə en.">
+<meta name="description" content="Drillbloom: piksel-fizikalı qazma oyunu. Qaz, filiz yığ, ərit, sat və daha dərinə en.">
 <meta name="theme-color" content="#1b120f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="css/numbers.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
+<body class="menu">
 <canvas id="game"></canvas>
 <div id="vignette"></div>
 
@@ -22,6 +22,7 @@
   <div class="gauge" id="fuelrow"><span data-i="fuel" data-l="fuel" role="img"></span><div class="bar"><div class="fill" id="fuelbar"></div></div><em id="fueltxt"></em></div>
   <div class="gauge" id="cargorow"><span data-i="load" data-l="cargo" role="img"></span><div class="bar"><div class="fill cargo" id="cargobar"></div></div><em id="cargotxt"></em></div>
   <div class="gauge"><span data-i="hull" data-l="hull" role="img"></span><div class="bar"><div class="fill hull" id="hullbar"></div></div><em id="hulltxt"></em></div>
+  <div id="want" data-l="order" hidden></div>
 </section>
 
 <section id="right"><b id="money" class="n"></b><button id="gear" data-l="settings"></button></section>
@@ -33,6 +34,7 @@
 
 <section id="base"><div id="sheet"></div><div id="dock"></div></section>
 <div id="modal" hidden></div>
+<section id="menu"><canvas id="logo" role="img" aria-label="Drillbloom"></canvas><div id="page"></div></section>
 
 <script src="js/config.js"></script>
 <script src="js/world.js"></script>
@@ -42,7 +44,11 @@
 <script src="js/drill.js"></script>
 <script src="js/icons.js"></script>
 <script src="js/render.js"></script>
+<script src="js/logo.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/music.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/scenes.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 </body>

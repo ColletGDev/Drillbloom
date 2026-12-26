@@ -1,8 +1,8 @@
 {
-  "name": "derin-qaz",
+  "name": "drillbloom",
   "version": "1.0.0",
   "private": true,
-  "description": "Dərin Qaz: piksel-fizikalı qazma oyunu",
+  "description": "Drillbloom: piksel-fizikalı qazma oyunu",
   "scripts": {
     "start": "node tools/serve.js",
     "test": "node --test tests/logic.test.js",

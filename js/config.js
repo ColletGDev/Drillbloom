@@ -15,20 +15,21 @@
 
   // value: 1 vahidin qiyməti, smelt: külçəyə çevrilir
   DQ.ORES = [
-    { id: 'coal',     value: 1,   xp: 1,   hard: 1.2, smelt: false, color: [58, 60, 70],    hi: [112, 118, 134] },
-    { id: 'copper',   value: 3,   xp: 2,   hard: 1.4, smelt: true,  color: [214, 112, 58],  hi: [255, 176, 120] },
-    { id: 'iron',     value: 7,   xp: 4,   hard: 1.6, smelt: true,  color: [186, 170, 160], hi: [236, 226, 214] },
-    { id: 'silver',   value: 16,  xp: 8,   hard: 1.6, smelt: true,  color: [170, 196, 214], hi: [240, 250, 255] },
-    { id: 'gold',     value: 34,  xp: 14,  hard: 1.6, smelt: true,  color: [240, 184, 40],  hi: [255, 238, 140] },
-    { id: 'sapphire', value: 60,  xp: 22,  hard: 1.9, smelt: false, color: [52, 112, 236],  hi: [160, 206, 255] },
-    { id: 'ruby',     value: 95,  xp: 32,  hard: 1.9, smelt: false, color: [222, 40, 78],   hi: [255, 160, 176] },
-    { id: 'titanium', value: 140, xp: 45,  hard: 2.1, smelt: true,  color: [120, 214, 190], hi: [214, 255, 242] },
-    { id: 'diamond',  value: 240, xp: 70,  hard: 2.3, smelt: false, color: [150, 236, 255], hi: [255, 255, 255] },
-    { id: 'plasma',   value: 420, xp: 110, hard: 2.6, smelt: false, color: [226, 86, 255],  hi: [255, 206, 255], glow: true },
+    { id: 'coal',     value: 2,   xp: 1,   hard: 1.2, smelt: false, color: [58, 60, 70],    hi: [112, 118, 134] },
+    { id: 'copper',   value: 5,   xp: 2,   hard: 1.4, smelt: true,  color: [214, 112, 58],  hi: [255, 176, 120] },
+    { id: 'iron',     value: 12,  xp: 4,   hard: 1.6, smelt: true,  color: [186, 170, 160], hi: [236, 226, 214] },
+    { id: 'silver',   value: 28,  xp: 8,   hard: 1.6, smelt: true,  color: [170, 196, 214], hi: [240, 250, 255] },
+    { id: 'gold',     value: 60,  xp: 14,  hard: 1.6, smelt: true,  color: [240, 184, 40],  hi: [255, 238, 140] },
+    { id: 'sapphire', value: 105, xp: 22,  hard: 1.9, smelt: false, color: [52, 112, 236],  hi: [160, 206, 255] },
+    { id: 'ruby',     value: 165, xp: 32,  hard: 1.9, smelt: false, color: [222, 40, 78],   hi: [255, 160, 176] },
+    { id: 'titanium', value: 240, xp: 45,  hard: 2.1, smelt: true,  color: [120, 214, 190], hi: [214, 255, 242] },
+    { id: 'diamond',  value: 420, xp: 70,  hard: 2.3, smelt: false, color: [150, 236, 255], hi: [255, 255, 255] },
+    { id: 'plasma',   value: 730, xp: 110, hard: 2.6, smelt: false, color: [226, 86, 255],  hi: [255, 206, 255], glow: true },
   ];
   DQ.ORE_INDEX = {};
   DQ.ORES.forEach((o, i) => { DQ.ORE_INDEX[o.id] = i; });
 
+  DQ.ORE_YIELD = 0.4;  // qırılan filiz xanalarının neçəsindən parça düşür: çanta tez dolmasın
   DQ.ORES_PER_INGOT = 4;
   DQ.INGOT_BONUS = 2.2;
 
@@ -49,8 +50,8 @@
   const hard = DQ.HARDNESS = new Float32Array(64);
   [M.DIRT, M.STONE, M.HARD, M.SAND, M.OBSIDIAN, M.BEDROCK, M.SEAL, M.GRASS].forEach(m => { solid[m] = 1; });
   [M.SAND, M.WATER, M.LAVA].forEach(m => { mobile[m] = 1; });
-  hard[M.GRASS] = 0.6; hard[M.DIRT] = 1; hard[M.SAND] = 0.5; hard[M.STONE] = 2.8;
-  hard[M.HARD] = 5.5; hard[M.OBSIDIAN] = 6; hard[M.SEAL] = 3; hard[M.BEDROCK] = Infinity;
+  hard[M.GRASS] = 0.6; hard[M.DIRT] = 1; hard[M.SAND] = 0.5; hard[M.STONE] = 3.4;
+  hard[M.HARD] = 8; hard[M.OBSIDIAN] = 6; hard[M.SEAL] = 3; hard[M.BEDROCK] = Infinity;
   DQ.ORES.forEach((o, i) => { solid[M.ORE + i] = 1; hard[M.ORE + i] = o.hard; });
 
   // ores: [id, çəki, hansı dərinlikdən (0..1)]
@@ -60,35 +61,35 @@
       dirt: [152, 94, 54], stone: [108, 114, 126], rock: [76, 82, 98], tunnel: [46, 29, 27],
       skyTop: [58, 74, 122], skyBottom: [244, 164, 104], hill: [122, 84, 104], open: true,
       ores: [['coal', 10, 0], ['copper', 7, 0.05], ['iron', 2.5, 0.45]],
-      quota: [['coal', 280], ['copper', 220]],
+      quota: [['coal', 200], ['copper', 170]],
     },
     {
       key: 'sand', hard: 2.2, meters: 85, veins: 1.2, water: 4, lava: 2, sand: 16, caves: 0.80,
       dirt: [192, 150, 86], stone: [138, 108, 84], rock: [104, 78, 66], tunnel: [62, 44, 32],
       skyTop: [30, 22, 22], skyBottom: [92, 64, 44], hill: [52, 36, 30],
       ores: [['coal', 5, 0], ['copper', 6, 0], ['iron', 7, 0.05], ['silver', 3, 0.4]],
-      quota: [['iron', 180], ['copper_i', 25]],
+      quota: [['iron', 135], ['copper_i', 20]],
     },
     {
       key: 'ice', hard: 6.5, meters: 100, veins: 1.2, water: 20, lava: 2, sand: 3, caves: 0.77,
       dirt: [98, 138, 166], stone: [64, 90, 122], rock: [42, 62, 94], tunnel: [23, 36, 56],
       skyTop: [10, 18, 36], skyBottom: [40, 76, 112], hill: [24, 44, 72],
       ores: [['coal', 4, 0], ['iron', 4, 0], ['silver', 7, 0], ['gold', 4, 0.25], ['sapphire', 2.4, 0.45]],
-      quota: [['silver_i', 45], ['sapphire', 90]],
+      quota: [['silver_i', 35], ['sapphire', 70]],
     },
     {
       key: 'magma', hard: 15, meters: 115, veins: 1.2, water: 4, lava: 22, sand: 3, caves: 0.78,
       dirt: [98, 58, 56], stone: [66, 54, 62], rock: [44, 38, 48], tunnel: [32, 15, 19],
       skyTop: [22, 8, 10], skyBottom: [110, 38, 24], hill: [50, 18, 18],
       ores: [['coal', 4, 0], ['silver', 3, 0], ['gold', 7, 0], ['ruby', 4, 0.2], ['titanium', 2.4, 0.5]],
-      quota: [['gold_i', 170], ['ruby', 450]],
+      quota: [['gold_i', 95], ['ruby', 240]],
     },
     {
       key: 'core', hard: 34, meters: 130, veins: 1.3, water: 9, lava: 14, sand: 0, caves: 0.75,
       dirt: [82, 58, 122], stone: [52, 42, 90], rock: [34, 28, 64], tunnel: [20, 13, 38],
       skyTop: [10, 4, 24], skyBottom: [76, 34, 116], hill: [34, 16, 62],
       ores: [['coal', 4, 0], ['gold', 3, 0], ['titanium', 6, 0], ['diamond', 4, 0.2], ['plasma', 2.2, 0.5]],
-      quota: [['titanium_i', 90], ['diamond', 220], ['plasma', 90]],
+      quota: [['titanium_i', 50], ['diamond', 125], ['plasma', 50]],
     },
   ];
 
@@ -103,9 +104,9 @@
       veins: Math.min(2.2, 1.3 + k * 0.1), water: 10, lava: 16 + Math.min(k * 2, 14), sand: 4,
       ores: [['coal', 4, 0], ['titanium', 5, 0], ['diamond', 6, 0], ['plasma', 3 + k * 0.5, 0.1]],
       quota: [
-        ['titanium_i', Math.round(200 * grow)],
-        ['diamond', Math.round(800 * grow)],
-        ['plasma', Math.round(550 * grow)],
+        ['titanium_i', Math.round(110 * grow)],
+        ['diamond', Math.round(450 * grow)],
+        ['plasma', Math.round(290 * grow)],
       ],
     });
   };
@@ -114,6 +115,13 @@
     for (let k = 0; k < i; k++) m += DQ.getLayer(k).meters;
     return m;
   };
+
+  // Bir addımda (1/60 san) yumşaq xananın qırılma ehtimalı. Kök güc artdıqca daşla torpağın fərqini saxlayır
+  DQ.bite = (power, layerHard) => 0.27 * Math.pow(power / layerHard, 0.62);
+
+  // Sifarişlər: müştəri filiz istəyir, bazardan baha alır, gözləmə vaxtı bitəndə gedir (saniyə)
+  DQ.ORDER = { pay: 1.6, time: 300, wait: 60, share: [0.4, 0.2] };
+  DQ.BOOST = 2.5; // xəzinədən çıxan güc, evə qayıdana qədər
 
   // max: 0 = limitsiz
   DQ.UPGRADES = {
@@ -147,6 +155,15 @@
       smelt: up.furnace ? 0.5 * Math.pow(1.5, up.furnace - 1) : 0, // külçə / saniyə
     };
   };
+  // Xəzinədən çıxan gövdə rəngləri (js/drill.js mərhələnin rənglərinin üstünə yazır)
+  DQ.SKINS = {
+    ruby: { hull: '#dc3350', hullD: '#7a1428', hullL: '#ff9096', trim: '#ffd25a', flame: ['#ff4a5a', '#ffd0c0'] },
+    ocean: { hull: '#2f86dc', hullD: '#174a86', hullL: '#8cd0ff', trim: '#f2f6f8', flame: ['#3a9cff', '#d6f2ff'] },
+    jade: { hull: '#3fae5a', hullD: '#1d6134', hullL: '#a8ee9c', trim: '#f7e08a', flame: ['#58d04a', '#e6ffb0'] },
+    snow: { hull: '#e6edf2', hullD: '#93a3b0', hullL: '#ffffff', trim: '#e2374a', flame: ['#a8d8ff', '#ffffff'] },
+    night: { hull: '#443c54', hullD: '#1e1828', hullL: '#8a80a4', trim: '#f7b63c', flame: ['#f7b63c', '#fff0b0'] },
+    candy: { hull: '#f070c0', hullD: '#94306c', hullL: '#ffc0e6', trim: '#7fe3ea', flame: ['#ff7ad0', '#ffe0f4'] },
+  };
   // Qazıcının görünüşü bu səviyyələrdə dəyişir
   DQ.DRILL_LV = [0, 5, 10, 15, 20, 30];
   DQ.drillTier = lv => { let t = 0; while (t + 1 < DQ.DRILL_LV.length && lv >= DQ.DRILL_LV[t + 1]) t++; return t; };
@@ -155,6 +172,14 @@
   DQ.DAY_SEC = 360;
   DQ.DAY_FIXED = { dawn: 0.07, day: 0.3, sunset: 0.512, night: 0.8 };
   DQ.dayTime = (mode, play) => (mode in DQ.DAY_FIXED ? DQ.DAY_FIXED[mode] : (0.47 + play / DQ.DAY_SEC) % 1);
+
+  // Hər yeni şaxtada mahnı dəyişir: qatın öz mahnısı (adı qatın açarı ilə eynidir), eyni qat təzələnəndə əlavələr
+  const DEEP = ['abyss', 'magma', 'ice', 'core'];
+  DQ.nextSong = function (layer, prev, same) {
+    const over = layer - DQ.LAYERS.length, list = [over < 0 ? DQ.LAYERS[layer].key : DEEP[over % DEEP.length], 'forge', 'night'];
+    const i = same ? list.indexOf(prev) + 1 : 0;
+    return list[i % 3] === prev ? list[(i + 1) % 3] : list[i % 3];
+  };
 
   // Promokodlar: böyük-kiçik hərf və boşluq fərq etmir. Yeni kod üçün bir sətir əlavə et
   DQ.PROMO = {

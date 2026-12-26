@@ -47,6 +47,7 @@
       this.live = new Uint8Array(this.H).fill(1); // sətirdə axan nəsə var?
       this.tick = 0;
       this.reactions = [];
+      this.chests = [];
       this.r = rng(seed ^ 0x51ed);
     }
 
@@ -100,10 +101,24 @@
         for (let y = SURF; y < SURF + 3; y++) for (let x = a; x <= b; x++) c[y * W + x] = M.BEDROCK;
       }
       if (open) this.unseal();
+      this.bury(true);
 
       for (let y = 0; y < SURF + 12; y++) {
         const v = y < SURF ? 255 : Math.max(0, 255 - (y - SURF) * 22);
         this.seen.fill(v, y * W, y * W + W);
+      }
+    }
+
+    // Xəzinə sandıqları, vault = daş otağın içində. Öz toxumu var ki, köhnə yaddaşda da eyni yerə düşsün
+    bury(vault) {
+      const { c, H } = this, r = rng(this.seed ^ 0xc4e5), n = r() < 0.5 ? 2 : 3;
+      for (let k = 0; k < n; k++) {
+        const x = Math.round(24 + r() * (W - 48)), y = Math.round(SURF + (H - SURF - DQ.FLOOR) * (0.25 + (k + r() * 0.7) * 0.6 / n));
+        this.chests.push({ x, y, got: false });
+        if (!vault) continue;
+        for (let j = y - 11; j < y + 2; j++) for (let i = x - 8; i <= x + 8; i++) {
+          c[j * W + i] = j < y - 9 || j >= y || Math.abs(i - x) > 6 ? M.HARD : M.AIR;
+        }
       }
     }
 
@@ -249,7 +264,7 @@
       for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
         fog.push(this.seen[Math.min(this.H - 1, y * 4 + 2) * W + x * 4 + 2]);
       }
-      return { layer: this.layerIndex, seed: this.seed, c: b64(runs), fog: b64(fog) };
+      return { layer: this.layerIndex, seed: this.seed, c: b64(runs), fog: b64(fog), chests: this.chests };
     }
 
     static unpack(p) {
@@ -260,6 +275,7 @@
       if (i !== w.c.length) throw new Error('world size mismatch');
       const fog = unb64(p.fog), sw = W >> 2;
       for (let y = 0; y < w.H; y++) for (let x = 0; x < W; x++) w.seen[y * W + x] = fog[(y >> 2) * sw + (x >> 2)];
+      if (p.chests) w.chests = p.chests; else w.bury(false); // sandıqlar olmayan köhnə yaddaş
       return w;
     }
   }
