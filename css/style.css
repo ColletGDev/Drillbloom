@@ -171,9 +171,9 @@ h3 { margin: 20px 0 2px; font-size: 16px; font-weight: 700; }
 .switch.on i { background: var(--moss); transform: translateX(26px); }
 
 /* xəritə */
-.lay { position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 5px 8px 5px 54px; text-shadow: 0 2px 0 rgba(0, 0, 0, .7); }
-.lay.next { min-height: 88px; }
-.lay.far { min-height: 40px; color: #a8987f; }
+.lay { position: relative; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 5px 8px 5px 54px; text-shadow: 0 2px 0 rgba(0, 0, 0, .7); }
+.lay.next { min-height: 104px; }
+.lay.far { min-height: 48px; color: #a8987f; }
 .lay b { font-size: 16px; }
 .lay em { display: block; width: max-content; margin-top: 1px; padding: 1px 7px 2px; background: var(--amber); color: #2a1a10; font-size: 13px; font-weight: 700; text-shadow: none; clip-path: var(--cut-s); white-space: nowrap; }
 .lay .go { min-height: 38px; text-shadow: none; background: rgba(27, 18, 15, .86); color: var(--ink); }
