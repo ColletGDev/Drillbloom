@@ -32,6 +32,7 @@
         const b = e.target.closest('[data-act]');
         if (b && !b.disabled) this.act(b.dataset.act, b.dataset.id);
       };
+      this.controls($('tools'));
       // Filizi basılı saxlayanda dalbadal atılır; barmaq qalxanda oyun saxlanılır
       $('sheet').addEventListener('pointerdown', e => {
         const b = e.target.closest('[data-act="throw"]');
@@ -106,6 +107,23 @@
       else if (a === 'unload') g.unload(id);
       else if (a === 'deliver') g.deliver();
       else if (a === 'order') g.fillOrder();
+      else if (a === 'useTool') {
+        if (!g.useTool(id)) this.toast(t(id === 'dynamite' ? 'e_noDynamite' : 'e_noPipe'), 'warn');
+      }
+      else if (a === 'placeMachine') {
+        if (!g.placeMachine(id)) this.toast(t('e_machine'), 'warn');
+      }
+      else if (a === 'buyDynamite') {
+        if (!g.buyDynamite()) this.toast(t('e_noDynamite'), 'warn');
+      }
+      else if (a === 'buildHouse') {
+        if (!g.buildHouse()) this.toast(t('e_house'), 'warn');
+      }
+      else if (a === 'startExpedition') g.startExpedition();
+      else if (a === 'returnExpedition') g.returnExpedition();
+      else if (a === 'chooseExpeditionPower') {
+        if (g.chooseExpeditionPower(id)) { this.app.paused = false; this.modal(); }
+      }
       else if (a === 'skin') s.skin = id;
       else if (a === 'travel') { this.travel(+id); return; }
       else if (a === 'resume') this.app.settings(false);
@@ -134,6 +152,10 @@
 
     frame(dt) {
       const g = this.app.game, s = g.s, st = g.st;
+      if (s.expedition.pending.length && !this.app.menu.page) { this.app.paused = true; this.modal(); }
+      $('tools').hidden = g.docked || this.app.paused;
+      const dynamite = $('tools').querySelector('[data-live="dynamite"]');
+      if (dynamite) dynamite.textContent = String(s.tools.dynamite);
       const text = (e, v) => { e.textContent = v; }, width = (e, v) => { e.style.transform = `scaleX(${v})`; };
       const ratio = v => Math.round(Math.max(0, Math.min(1, v)) * 200) / 200;
       this.set('depth', String(Math.floor(g.depth + (g.docked ? 0 : DQ.layerOffset(s.layer)))), text);
@@ -240,7 +262,7 @@
         `<button data-act="sellall" class="sellall" ${g.sellable() ? '' : 'disabled'}><span>${t('sellAll')}</span><b class="n" data-live="all">${DQ.money(g.sellable())}</b></button>` +
         `<nav>${btn('store', t('store'))}${btn('shop', t('shop'), canShop)}` +
         `${btn('furnace', t('furnaceTab'), g.canBuy('furnace') && !g.s.up.furnace)}` +
-        `${btn('quota', g.s.quotaDone ? t('quota') + ' ✓' : t('quota') + ' ' + Math.floor(done / need * 100) + '%', canGive || g.s.quotaDone)}</nav>`;
+        `${btn('quota', g.s.quotaDone ? t('quota') + ' ✓' : t('quota') + ' ' + Math.floor(done / need * 100) + '%', canGive || g.s.quotaDone)}${btn('expedition', t('expedition'), g.s.expedition.active)}${btn('factory', t('factory'), g.s.machines.length > 0)}${btn('town', t('town'), g.s.town.houses > 0)}</nav>`;
       this.sig = this.signature();
       this.live();
     }
@@ -446,10 +468,44 @@
           return `<span class="${q.done >= q.need ? 'ok' : ''}" title="${DQ.itemName(q.id)}">${itemIcon(q.id)}${q.done}/${q.need}${give > 0 ? `<i class="up">+${give}</i>` : ''}</span>`;
         }).join('')}</div>` : ''}</div>${i <= top ? `<button class="go flat" data-act="travel" data-id="${i}">${t(here ? 'renew' : 'travel')}</button>` : icon(next && s.quotaDone ? 'open' : 'lock')}</div>`;
       }
+
       return `<div class="shop"><div class="scene map"><canvas id="pic"></canvas>${rows}</div>
         <div class="foot"><p class="note">${t(s.quotaDone ? 'quotaOk' : 'quotaInfo')} ${t('renewInfo')}</p>${s.quotaDone ? `<button class="wide" data-act="travel" data-id="${top + 1}">${t('descend')}</button>`
           : `<div class="give"><div class="grow"><b>${Math.floor(part * 100)}%</b><div class="bar big"><div class="fill" style="transform:scaleX(${part.toFixed(3)})"></div></div></div><button class="wide" data-act="deliver" ${can ? '' : 'disabled'}>${t('deliver')}</button></div>`}</div></div>`;
     }
+
+    tab_expedition() {
+      const e = this.app.game.s.expedition, g = this.app.game;
+      const powers = e.powers.length ? `<p>${t('expeditionPowers')}: ${e.powers.map(id => t('expPower_' + id)).join(', ')}</p>` : '';
+      return `<div class="foot">
+        <p class="note">${t('expeditionInfo')}</p>
+        <div class="split"><span>${t('expeditionDepth')}</span><b>${e.depth}</b></div>
+        <div class="split"><span>${t('expeditionPay')}</span><b>×${e.multiplier}</b></div>
+        ${powers}
+        ${e.active
+          ? `<p class="note">${t('expeditionActive')}</p><button class="wide" data-act="returnExpedition" ${g.docked && !e.pending.length ? '' : 'disabled'}>${t('returnExpedition')}</button>`
+          : `<button class="wide" data-act="startExpedition" ${g.docked ? '' : 'disabled'}>${t('startExpedition')}</button>`}
+      </div>`;
+    }
+
+    tab_factory() {
+      const g = this.app.game, s = g.s;
+      return `<div class="foot"><p class="note">${t('factoryInfo')}</p>
+        <div class="split"><span>${t('conveyor')}</span><b>${s.machines.filter(m => m.type === 'conveyor').length}</b></div>
+        <div class="split"><span>${t('autoDrill')}</span><b>${s.machines.filter(m => m.type === 'drill').length}</b></div>
+        <p class="note">${t('factoryCosts')}</p>
+        <button class="wide" data-act="buyDynamite" ${g.docked && s.money >= 250 ? '' : 'disabled'}>${t('buyDynamite')}</button></div>`;
+    }
+
+    tab_town() {
+      const g = this.app.game, s = g.s, cost = (s.town.houses + 1) * 400;
+      return `<div class="foot"><p class="note">${t('townInfo')}</p>
+        <div class="split"><span>${t('residents')}</span><b>${s.town.houses}</b></div>
+        <p class="note">${s.town.skills.map(id => t('skill_' + id)).join(' · ')}</p>
+        <p class="note">${s.town.houses < 5 ? t('townNext', DQ.money(cost), t('skill_' + ['power', 'cargo', 'armor', 'fuel', 'magnet'][s.town.houses])) : t('townMax')}</p>
+        <button class="wide" data-act="buildHouse" ${g.docked && s.town.houses < 5 && s.money >= cost && (s.store.copper || 0) >= 20 && (s.store.iron || 0) >= 10 ? '' : 'disabled'}>${t('buildHouse')}</button></div>`;
+    }
+
     pic_quota(w, h, dt) {
       const s = this.app.game.s, trip = this.trip, half = v => Math.round(v / 2);
       const rows = [...document.querySelectorAll('.lay')].map(e => {
@@ -479,6 +535,13 @@
     panel() { if (this.app.menu.page) this.app.menu.render(); else this.modal(); }
     modal() {
       const m = $('modal'), on = this.app.paused && !this.app.menu.page;
+      const e = this.app.game.s.expedition;
+      if (e.pending.length) {
+        m.hidden = false;
+        m.innerHTML = `<div class="card" role="dialog" aria-label="${t('expeditionChoice')}"><h2>${t('expeditionChoice')}</h2>
+          ${e.pending.map(id => `<button class="wide" data-act="chooseExpeditionPower" data-id="${id}"><b>${t('expPower_' + id)}</b><small>${t('expPower_' + id + '_desc')}</small></button>`).join('')}</div>`;
+        return;
+      }
       m.hidden = !on;
       m.innerHTML = on ? `<div class="card" role="dialog" aria-label="${t('settings')}"><h2>${t('settings')}</h2>
         ${this.settingsRows()}
@@ -545,6 +608,17 @@
         if (e.a === 'tremor') this.app.view.shake = 5;
         this.toast(t('e_event_' + e.a), 'good');
       }
+      else if (e.type === 'expeditionchoice') { this.app.paused = true; this.modal(); }
+      else if (e.type === 'expeditionstart') this.toast(t('e_expeditionstart'), 'good');
+      else if (e.type === 'expeditionreturn') this.toast(t('e_expeditionreturn', DQ.money(e.a)), 'good');
+      else if (e.type === 'expeditionlost') this.toast(t('e_expeditionlost'), 'warn');
+      else if (e.type === 'expeditionpower') this.toast(t('e_expeditionpower', t('expPower_' + e.a)), 'good');
+      else if (e.type === 'blast') { this.app.view.shake = Math.max(this.app.view.shake, 2); this.toast(t('e_blast')); }
+      else if (e.type === 'pipe') this.toast(t('e_pipe'), 'good');
+      else if (e.type === 'monsterwake') this.toast(t('e_monsterwake'), 'warn');
+      else if (e.type === 'monsterlava') this.toast(t('e_monsterlava'), 'good');
+      else if (e.type === 'machine') this.toast(t('e_machinebuilt'), 'good');
+      else if (e.type === 'resident') this.toast(t('e_resident', e.a), 'good');
       else if (e.type === 'chest') this.banner(t('chest'), e.a === 'money' ? '+' + DQ.money(e.b) : e.a === 'potion' ? t('c_potion', DQ.itemName(e.b)) : t('c_' + e.a, e.b));
       else if (e.type === 'promo') { this.banner('+$' + e.a, e.b); this.app.save(); }
       else if (e.type === 'layer') this.banner(t('layerN', e.a + 1), t('story_' + DQ.getLayer(e.a).key), 'story');

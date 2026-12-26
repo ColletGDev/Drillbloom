@@ -81,6 +81,96 @@ test('yaddaş: dünya itkisiz yazılıb oxunur', () => {
   assert.ok(JSON.stringify(p).length < 400000, 'yaddaş çox böyükdür');
 });
 
+test('ekspedisiya dərinləşdikcə mükafatı artırır və hər qatda güc seçimi verir', () => {
+  const g = newGame(0);
+  assert.equal(g.startExpedition(), true);
+  const firstSeed = g.world.seed;
+  assert.equal(g.startExpedition(), false);
+  assert.equal(g.s.expedition.multiplier, 2);
+  assert.equal(g.s.expedition.pending.length, 3);
+  assert.equal(g.chooseExpeditionPower('power'), true);
+  g.s.maxLayer = 1; g.s.quotaDone = true;
+  assert.equal(g.goLayer(1), true);
+  assert.notEqual(g.world.seed, firstSeed);
+  assert.equal(g.s.expedition.multiplier, 3);
+  assert.equal(g.s.expedition.pending.length, 3);
+  const power = 'power';
+  assert.ok(g.s.expedition.pending.includes(power));
+  assert.equal(g.chooseExpeditionPower(power), true);
+  assert.equal(g.chooseExpeditionPower(power), false);
+  assert.equal(g.s.expedition.pending.length, 0);
+  assert.equal(g.st.power, 1.3);
+});
+
+test('ekspedisiya yükü yalnız təhlükəsiz qayıdışda götürür; ölümdə itir', () => {
+  const g = newGame(0);
+  g.startExpedition();
+  g.chooseExpeditionPower('power');
+  g.s.expedition.multiplier = 3;
+  g.s.cargo = { copper: 10 };
+  const money = g.s.money;
+  const expectedBonus = Math.round(10 * g.price('copper').each * 2);
+  g.docked = true;
+  assert.equal(g.returnExpedition(), true);
+  assert.equal(g.s.store.copper, 10);
+  assert.equal(g.s.money, money + expectedBonus);
+  assert.equal(g.s.expedition.active, false);
+
+  g.startExpedition();
+  g.chooseExpeditionPower('power');
+  g.s.cargo = { copper: 7 };
+  g.home('dead');
+  assert.equal(g.s.store.copper, 10);
+  assert.equal(g.s.cargo.copper, undefined);
+  assert.equal(g.s.expedition.active, false);
+});
+
+test('dinamit tunel açır, boru da suyu lava sahəsinə köçürür', () => {
+  const g = newGame(0);
+  g.docked = false; g.s.py = SURF + 30; g.face = 0;
+  const tx = Math.floor(g.s.px + g.st.radius + 3), ty = Math.floor(g.s.py);
+  carve(g.world, tx - 3, ty - 3, tx + 3, ty + 3, M.DIRT);
+  g.s.tools.dynamite = 1;
+  assert.equal(g.useTool('dynamite'), true);
+  assert.equal(g.s.tools.dynamite, 0);
+  assert.ok(g.world.c.slice((ty - 2) * W + tx - 2, (ty - 2) * W + tx + 3).some(m => m === M.AIR));
+  g.world.c[ty * W + tx + 2] = M.WATER;
+  g.world.c[ty * W + tx] = M.AIR;
+  assert.equal(g.useTool('pipe'), true);
+  assert.equal(g.world.c[ty * W + tx], M.WATER);
+});
+
+test('qazma səsi canavarı oyadır, lava onu məhv edir', () => {
+  const g = newGame(1);
+  g.startExpedition();
+  g.chooseExpeditionPower('power');
+  g.docked = false; g.s.py = SURF + 40; g.s.noise = 125;
+  g.update(STILL);
+  assert.ok(g.s.monster);
+  const m = g.s.monster;
+  g.world.c[Math.floor(m.y) * W + Math.floor(m.x)] = M.LAVA;
+  g.updateMonster(DQ.DT);
+  assert.equal(g.s.monster, null);
+  assert.ok(g.events.some(e => e.type === 'monsterlava'));
+});
+
+test('tunel qazıcısı filizi saxlayır, qəsəbə evi filizlə və pulla tikilir', () => {
+  const g = newGame(0);
+  g.docked = false; g.s.py = SURF + 20; g.s.money = 2000;
+  carve(g.world, g.s.px - 5, SURF + 10, g.s.px + 5, SURF + 30, M.AIR);
+  assert.equal(g.placeMachine('drill'), true);
+  const machine = g.s.machines[0];
+  carve(g.world, machine.x - 3, machine.y - 3, machine.x + 3, machine.y + 3, M.AIR);
+  g.world.c[machine.y * W + machine.x + 1] = M.ORE + DQ.ORE_INDEX.copper;
+  assert.equal(g.simulateFactories(6), 1);
+  assert.equal(g.s.store.copper, 1);
+  g.docked = true; g.s.store.copper = 21; g.s.store.iron = 10;
+  assert.equal(g.buildHouse(), true);
+  assert.equal(g.s.town.houses, 1);
+  assert.ok(g.s.town.skills.includes('power'));
+  assert.ok(g.st.power > DQ.stats(g.s.up, g.s.lv).power);
+});
+
 test('yanacaq bitəndə də yuxarı qazıb çıxmaq olur', () => {
   const g = newGame(0);
   carve(g.world, 60, SURF + 30, 140, SURF + 120, M.STONE);
@@ -250,6 +340,20 @@ test('ehtiyat iksiri bir ölümü qoruyur, sonra birdəfəlik təsir bitir', () 
   g.home('dead');
   assert.equal(g.s.store.copper, 10);
   assert.equal(g.s.cargo.copper, undefined);
+});
+
+test('ehtiyat iksiri ekspedisiyada yükü qoruyub seferi bitirir', () => {
+  const g = newGame(0);
+  g.startExpedition();
+  g.chooseExpeditionPower('power');
+  g.s.store.potion_reserve = 1;
+  assert.equal(g.drink('potion_reserve'), true);
+  g.s.cargo = { copper: 10 };
+  g.home('dead');
+  assert.equal(g.s.store.copper, 10);
+  assert.equal(g.s.cargo.copper, undefined);
+  assert.equal(g.s.reserve, false);
+  assert.equal(g.s.expedition.active, false);
 });
 
 test('iksirlər sandıqdan və nadir satış bonusu kimi düşür', () => {

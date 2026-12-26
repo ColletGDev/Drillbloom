@@ -27,6 +27,9 @@
       song: '',                              // bu şaxtanın mahnısı, boşdursa qatın özününkü
       daily: { day: '', id: '', progress: 0, goal: 0, streak: 0, lastDone: '', complete: false },
       prestige: 0,
+      expedition: { active: false, depth: 0, multiplier: 1, pending: [], powers: [], buff: { power: 0, cargo: 0, armor: 0 } },
+      tools: { dynamite: 3 }, machines: [], noise: 0, monster: null,
+      town: { houses: 0, skills: [] },
       stats: { deep: 0, dug: 0, earned: 0 }, last: 0,
     };
   }
@@ -35,6 +38,11 @@
     constructor(state, world) {
       this.s = state || newState();
       this.s.effects = Object.assign({}, this.s.effects);
+      this.s.expedition = Object.assign({ active: false, depth: 0, multiplier: 1, pending: [], powers: [], buff: {} }, this.s.expedition);
+      this.s.expedition.buff = Object.assign({ power: 0, cargo: 0, armor: 0 }, this.s.expedition.buff);
+      this.s.tools = Object.assign({ dynamite: 3 }, this.s.tools);
+      this.s.machines = Array.isArray(this.s.machines) ? this.s.machines : [];
+      this.s.town = Object.assign({ houses: 0, skills: [] }, this.s.town);
       this.world = world || DQ.World.generate(this.s.layer, this.s.seed, this.isOpen(this.s.layer));
       this.events = [];
       this.bits = [];       // yerə tökülən filiz parçaları
@@ -60,7 +68,20 @@
       if (!this.s.quotaDone && this.quotaList().every(q => q.done >= q.need)) this.deliver();
     }
 
-    recalc() { this.st = DQ.stats(this.s.up, this.s.lv, this.s.prestige || 0); }
+    recalc() {
+      this.st = DQ.stats(this.s.up, this.s.lv, this.s.prestige || 0);
+      const e = this.s.expedition;
+      if (e.active) {
+        this.st.power *= 1 + e.buff.power;
+        this.st.cargo += e.buff.cargo;
+        this.st.hull += e.buff.armor;
+      }
+      if (this.s.town.skills.includes('power')) this.st.power *= 1.1;
+      if (this.s.town.skills.includes('cargo')) this.st.cargo += 10;
+      if (this.s.town.skills.includes('armor')) this.st.hull += 15;
+      if (this.s.town.skills.includes('fuel')) this.st.fuel += 8;
+      if (this.s.town.skills.includes('magnet')) this.st.magnet += 4;
+    }
     emit(type, a, b, c, d) { if (this.events.length < 400) this.events.push({ type, a, b, c, d }); }
     isOpen(layer) { return layer < this.s.maxLayer || this.s.quotaDone; }
 
@@ -74,6 +95,7 @@
     // input: { x, y } uzunluğu 0..1
     update(input) {
       const s = this.s, st = this.st, w = this.world;
+      if (s.expedition.pending.length) return;
       s.play += DT;
       this.syncDaily();
       for (const id of ['survey', 'shield', 'surge']) s[id] = Math.max(0, s[id] - DT);
@@ -122,6 +144,8 @@
       this.updateChests();
       this.updateLandmarks();
       this.updateOrder();
+      this.updateMonster(DT);
+      this.updateMachines(DT);
       this.furnace(DT);
       this.fullWarn -= DT; this.bedWarn -= DT;
       this.reveal();
@@ -229,6 +253,7 @@
       const s = this.s;
       this.world.c[i] = M.AIR;
       s.stats.dug++;
+      s.noise = Math.min(300, s.noise + (m >= M.ORE ? 2 : 1) * Math.max(0.5, HARDNESS[m] || 1));
       if (m >= M.ORE) {
         const ore = m - M.ORE;
         this.addXp(ORES[ore].xp);
@@ -363,6 +388,7 @@
     // --- ev ---
     dock() {
       const s = this.s;
+      if (s.expedition.active) { this.emit('dock', 0); return; }
       let n = 0;
       for (const id in s.cargo) { s.store[id] = (s.store[id] || 0) + s.cargo[id]; n += s.cargo[id]; }
       s.cargo = {}; s.boost = false;
@@ -373,19 +399,224 @@
     home(why) {
       const s = this.s;
       const protectedCargo = why === 'dead' && s.reserve;
+      const lostRun = why === 'dead' && s.expedition.active;
       const keep = why === 'rescue' ? 0.5 : why === 'dead' && !protectedCargo ? 0 : 1;
       if (protectedCargo) s.reserve = false;
       if (why === 'dead') this.emit('boom', s.px, s.py);
       let lost = 0;
       for (const id in s.cargo) { const k = Math.floor(s.cargo[id] * keep); lost += s.cargo[id] - k; s.cargo[id] = k; }
+      if (lostRun && !protectedCargo) s.cargo = {};
       s.px = DQ.HOME_X; s.py = SURF - 9;
       this.vx = this.vy = 0; this.face = Math.PI / 2;
       this.bits.length = 0;
       s.fuel = this.st.fuel; s.hull = this.st.hull;
       this.docked = true;
+      if (lostRun) this.resetExpedition();
       this.dock();
+      if (lostRun) {
+        this.emit('expeditionlost');
+      }
       this.emit('home', why, lost);
     }
+
+    resetExpedition() {
+      const e = this.s.expedition;
+      e.active = false; e.depth = 0; e.multiplier = 1; e.pending = []; e.powers = [];
+      e.buff = { power: 0, cargo: 0, armor: 0 };
+      this.s.noise = 0; this.s.monster = null;
+      this.recalc();
+    }
+
+    startExpedition() {
+      if (!this.docked || this.s.expedition.active) return false;
+      const e = this.s.expedition;
+      e.active = true; e.depth = 1; e.multiplier = 2; e.pending = []; e.powers = [];
+      e.buff = { power: 0, cargo: 0, armor: 0 };
+      this.s.noise = 0; this.s.monster = null;
+      this.s.seed = (Math.random() * 0x7fffffff) | 0;
+      this.world = DQ.World.generate(this.s.layer, this.s.seed, this.isOpen(this.s.layer));
+      this.reveal();
+      this.emit('expeditionstart');
+      this.rollExpeditionChoice();
+      return true;
+    }
+
+    rollExpeditionChoice() {
+      const e = this.s.expedition, powers = ['power', 'cargo', 'armor'], r = DQ.rng(this.s.seed ^ 0x6e31);
+      for (let k = powers.length - 1; k > 0; k--) {
+        const j = Math.floor(r() * (k + 1));
+        [powers[k], powers[j]] = [powers[j], powers[k]];
+      }
+      e.pending = powers;
+      this.emit('expeditionchoice', powers.slice());
+    }
+
+    buyDynamite() {
+      if (!this.docked || this.s.money < 250) return false;
+      this.s.money -= 250;
+      this.s.tools.dynamite += 3;
+      return true;
+    }
+
+    returnExpedition() {
+      const s = this.s, e = s.expedition;
+      if (!this.docked || !e.active || e.pending.length) return false;
+      let bonus = 0;
+      for (const id in s.cargo) {
+        const n = s.cargo[id];
+        bonus += n * this.price(id).each * (e.multiplier - 1);
+        s.store[id] = (s.store[id] || 0) + n;
+      }
+      s.cargo = {};
+      s.money += Math.round(bonus);
+      s.stats.earned += Math.round(bonus);
+      this.resetExpedition();
+      this.emit('expeditionreturn', Math.round(bonus));
+      return true;
+    }
+
+    chooseExpeditionPower(id) {
+      const e = this.s.expedition;
+      if (!e.pending.includes(id)) return false;
+      e.pending = [];
+      e.powers.push(id);
+      if (id === 'power') e.buff.power += 0.15;
+      else if (id === 'cargo') e.buff.cargo += 10;
+      else if (id === 'armor') e.buff.armor += 15;
+      this.recalc();
+      this.emit('expeditionpower', id);
+      return true;
+    }
+
+    useTool(id) {
+      if (this.docked || this.s.expedition.pending.length) return false;
+      const s = this.s, w = this.world, dx = Math.cos(this.face), dy = Math.sin(this.face);
+      const tx = Math.floor(s.px + dx * (this.st.radius + 3));
+      const ty = Math.floor(s.py + dy * (this.st.radius + 3));
+      if (id === 'dynamite') {
+        if (s.tools.dynamite <= 0) return false;
+        s.tools.dynamite--;
+        for (let y = ty - 2; y <= ty + 2; y++) for (let x = tx - 2; x <= tx + 2; x++) {
+          if (x < 1 || x >= W - 1 || y < SURF || y >= w.H - DQ.FLOOR) continue;
+          const i = y * W + x, m = w.c[i];
+          if (SOLID[m] && m !== M.BEDROCK && m !== M.SEAL) this.breakCell(x, y, i, m, dx, dy);
+        }
+        s.noise = Math.min(300, s.noise + 35);
+        this.emit('blast', tx, ty);
+        return true;
+      }
+      if (id !== 'pipe') return false;
+      let source = -1, distance = Infinity;
+      for (let y = Math.max(SURF, ty - 12); y <= Math.min(w.H - DQ.FLOOR - 1, ty + 12); y++) {
+        for (let x = Math.max(1, tx - 12); x < Math.min(W - 1, tx + 12); x++) {
+          const m = w.c[y * W + x];
+          if (m !== M.WATER && m !== M.LAVA && m !== M.SAND) continue;
+          const d = (x - tx) ** 2 + (y - ty) ** 2;
+          if (d && d < distance) { source = y * W + x; distance = d; }
+        }
+      }
+      const target = w.get(tx, ty);
+      if (source < 0 || (target !== M.AIR && target !== M.WATER && target !== M.LAVA && target !== M.SAND)) return false;
+      const material = w.c[source];
+      w.c[source] = M.AIR; w.c[ty * W + tx] = material; w.live[ty] = 1;
+      this.emit('pipe', material, tx, ty);
+      return true;
+    }
+
+    placeMachine(type) {
+      if (this.docked || !['conveyor', 'drill'].includes(type)) return false;
+      const cost = type === 'drill' ? 1200 : 500;
+      if (this.s.money < cost || this.s.machines.length >= 12) return false;
+      let spot = -1, best = Infinity;
+      for (let y = Math.max(SURF, Math.floor(this.s.py) - 3); y <= Math.floor(this.s.py) + 3; y++) {
+        for (let x = Math.max(5, Math.floor(this.s.px) - 3); x <= Math.min(W - 6, Math.floor(this.s.px) + 3); x++) {
+          if (this.world.get(x, y) !== M.AIR) continue;
+          const d = (x + 0.5 - this.s.px) ** 2 + (y + 0.5 - this.s.py) ** 2;
+          if (d < best) { best = d; spot = y * W + x; }
+        }
+      }
+      if (spot < 0) return false;
+      this.s.money -= cost;
+      this.s.machines.push({ type, layer: this.s.layer, x: spot % W, y: Math.floor(spot / W), t: 0 });
+      this.emit('machine', type);
+      return true;
+    }
+
+    updateMachines(dt) {
+      let made = 0;
+      for (const machine of this.s.machines) {
+        if (machine.layer !== this.s.layer) continue;
+        if (machine.type === 'conveyor') {
+          for (let i = this.bits.length - 1; i >= 0; i--) {
+            const b = this.bits[i];
+            if (Math.hypot(b.x - machine.x, b.y - machine.y) > 9) continue;
+            const id = ORES[b.ore].id;
+            this.s.store[id] = (this.s.store[id] || 0) + 1;
+            this.bits.splice(i, 1); made++;
+          }
+          continue;
+        }
+        machine.t += dt;
+        while (machine.t >= 6) {
+          machine.t -= 6;
+          let found = -1;
+          for (let r = 1; r <= 3 && found < 0; r++) {
+            for (let y = machine.y - r; y <= machine.y + r && found < 0; y++) {
+              for (let x = machine.x - r; x <= machine.x + r; x++) {
+                if (!SOLID[this.world.get(x, y)] || this.world.get(x, y) === M.BEDROCK || this.world.get(x, y) === M.SEAL) continue;
+                found = y * W + x; break;
+              }
+            }
+          }
+          if (found < 0) { machine.t = 0; break; }
+          const m = this.world.c[found]; this.world.c[found] = M.AIR;
+          if (m >= M.ORE) {
+            const id = ORES[m - M.ORE].id;
+            this.s.store[id] = (this.s.store[id] || 0) + 1; made++;
+          }
+          this.s.noise = Math.min(300, this.s.noise + 1);
+        }
+      }
+      return made;
+    }
+
+    updateMonster(dt) {
+      const s = this.s;
+      s.noise = Math.max(0, s.noise - dt * 0.4);
+      if (!s.expedition.active) return;
+      if (!s.monster && s.noise >= 120) {
+        s.monster = { x: s.px, y: Math.min(this.world.H - 12, s.py + 28), layer: s.layer, awake: true };
+        s.noise = 0;
+        this.emit('monsterwake');
+      }
+      const m = s.monster;
+      if (!m || m.layer !== undefined && m.layer !== s.layer) return;
+      const mx = Math.floor(m.x), my = Math.floor(m.y), w = this.world;
+      for (let y = my - 1; y <= my + 1; y++) for (let x = mx - 1; x <= mx + 1; x++) {
+        if (w.get(x, y) === M.LAVA) { s.monster = null; this.emit('monsterlava', m.x, m.y); return; }
+      }
+      const dx = s.px - m.x, dy = s.py - m.y, d = Math.hypot(dx, dy) || 1;
+      if (d < this.st.radius + 1) { s.monster = null; this.home('dead'); this.emit('monsterhit'); return; }
+      const nx = m.x + dx / d * 5 * dt, ny = m.y + dy / d * 5 * dt;
+      const tile = w.get(Math.floor(nx), Math.floor(ny));
+      if (!SOLID[tile]) { m.x = nx; m.y = ny; }
+      else if (tile !== M.BEDROCK && tile !== M.SEAL) {
+        w.c[Math.floor(ny) * W + Math.floor(nx)] = M.AIR;
+        m.x = nx; m.y = ny;
+      }
+    }
+
+    buildHouse() {
+      const t = this.s.town, s = this.s, cost = 400 * (t.houses + 1);
+      if (t.houses >= 5) return false;
+      if (!this.docked || s.money < cost || (s.store.copper || 0) < 20 || (s.store.iron || 0) < 10) return false;
+      s.money -= cost; this.take('copper', 20); this.take('iron', 10);
+      t.houses++; t.skills.push(['power', 'cargo', 'armor', 'fuel', 'magnet'][t.houses - 1]);
+      this.recalc(); this.emit('resident', t.houses, t.skills[t.skills.length - 1]);
+      return true;
+    }
+
+    simulateFactories(dt) { return this.updateMachines(Math.max(0, dt)); }
 
     price(id) {
       // Birja: qiymət hər 45 saniyədən bir 0.85–1.25 arasında dəyişir
@@ -629,7 +860,7 @@
     }
 
     goLayer(i) {
-      const s = this.s;
+      const s = this.s, previous = s.layer, e = s.expedition;
       if (i > s.maxLayer) {
         if (!s.quotaDone) return false;
         s.maxLayer = i; s.quota = {}; s.quotaDone = false;
@@ -639,6 +870,11 @@
       s.layer = i;
       s.seed = (Math.random() * 0x7fffffff) | 0;
       this.world = DQ.World.generate(i, s.seed, this.isOpen(i));
+      if (e.active && i > previous) {
+        e.depth++;
+        e.multiplier = e.depth + 1;
+        this.rollExpeditionChoice();
+      }
       // yeni qatda tapılmayan filiz istəyən müştəri gözləmir
       if (s.order && !s.order.items.every(([id, n]) => (s.store[id] || 0) >= n || this.world.layer.ores.some(o => o[0] === id))) this.endOrder(20);
       this.home('travel');

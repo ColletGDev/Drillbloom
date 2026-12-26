@@ -87,6 +87,9 @@ em, i { font-style: normal; }
 
 #rescue { position: fixed; max-width: calc(100vw - 24px); left: 12px; bottom: calc(16px + var(--bottom)); min-height: 46px; padding: 0 18px; background: rgba(38, 26, 22, .88); clip-path: var(--cut-s); }
 #rescue.ask { background: var(--rust); color: #fff4e6; }
+#tools { position: fixed; left: 10px; right: 10px; bottom: calc(14px + var(--bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; z-index: 2; pointer-events: none; }
+#tools[hidden] { display: none; }
+#tools button { min-height: 40px; padding: 4px 9px; background: rgba(38, 26, 22, .92); clip-path: var(--cut-s); font-size: 12px; pointer-events: auto; }
 
 /* baza paneli */
 .px.head { image-rendering: auto; }
@@ -240,7 +243,7 @@ h3 { margin: 20px 0 2px; font-size: 16px; font-weight: 700; }
 @media (orientation: portrait) { #base[data-tab="furnace"] #sheet, #base[data-tab="quota"] #sheet { max-height: 70vh; } }
 .held { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; vertical-align: middle; color: var(--ink); }
 .held .px { width: 15px; height: 15px; }
-#dock nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#dock nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .tab { position: relative; min-width: 0; min-height: 68px; background: rgba(38, 26, 22, .94); clip-path: var(--cut-s); display: grid; place-items: center; align-content: center; gap: 4px; font-size: 12.5px; }
 .tab .px { width: 36px; height: 36px; }
 .tab span { max-width: 100%; padding: 0 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
