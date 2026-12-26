@@ -108,7 +108,7 @@
         s.fuel = Math.max(0, s.fuel - DT * (active ? 1 + this.dig * 0.35 : 0.15) * st.fuelUse);
         if (!this.lowWarn && s.fuel < st.fuel * 0.3) { this.lowWarn = true; this.emit('lowfuel'); }
         if (this.inLava) {
-          s.hull -= DT * 26 * (1 - st.heat) * (s.shield > 0 ? 0.35 : 1) * Math.min(1, this.inLava / 8);
+          s.hull -= DT * 26 * (1 - st.heat) * (s.shield > 0 ? 0.35 : 1) * (s.effects.cooling > 0 ? 0.5 : 1) * Math.min(1, this.inLava / 8);
           if (s.hull <= 0) { this.home('dead'); return; }
         }
         if (this.depth + DQ.layerOffset(s.layer) > s.stats.deep) s.stats.deep = this.depth + DQ.layerOffset(s.layer);
@@ -420,6 +420,7 @@
         case 'speed': s.effects.speed = 30; break;
         case 'cargo': s.effects.cargo = 60; break;
         case 'magnet': s.effects.magnet = 30; break;
+        case 'cooling': s.effects.cooling = 45; break;
         default: return false;
       }
       this.take(id, 1);

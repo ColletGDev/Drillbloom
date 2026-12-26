@@ -178,6 +178,21 @@ test('maqnit iksiri uzaqdakı filizi 30 saniyə qazıcıya çəkir', () => {
   assert.ok(ore.x < start);
 });
 
+test('soyutma iksiri 45 saniyə lava zərərini yarıya endirir', () => {
+  const g = newGame(3);
+  g.s.store.potion_cooling = 1;
+  assert.equal(g.drink('potion_cooling'), true);
+  assert.equal(g.s.effects.cooling, 45);
+  carve(g.world, 75, SURF + 20, 125, SURF + 70, M.LAVA);
+  g.s.py = SURF + 40; g.docked = false;
+  const before = g.s.hull;
+  g.update(STILL);
+  const damage = before - g.s.hull;
+  const fullDamage = (1 / 60) * 26 * (1 - g.st.heat) * Math.min(1, g.inLava / 8);
+  assert.ok(damage > 0);
+  assert.ok(Math.abs(damage - fullDamage * 0.5) < 1e-6);
+});
+
 test('iksirlər sandıqdan və nadir satış bonusu kimi düşür', () => {
   const g = newGame(0), c = g.world.chests[0], original = Math.random;
   Math.random = () => 0;
