@@ -555,6 +555,7 @@
       else if (e.type === 'promo') this.fireworks(16);
       else if (e.type === 'level' && DQ.drillTier(e.a) > DQ.drillTier(e.a - 1)) this.evolve(game, DQ.drillTier(e.a - 1));
       else if (e.type === 'level') { this.text(game.s.px, game.s.py - 9, DQ.t('e_level', e.a), '#ffd25a', true); this.burst(game.s.px, game.s.py, 26, '#ffd25a', 45, 0.9, 0.7, 0); }
+      else if (e.type === 'unlock') { this.burst(game.s.px, game.s.py, 72, '#d68cff', 68, 1.4, 1.2, 0); this.shake = Math.max(this.shake, 2.4); }
     }
 
     drawFx(dt) {

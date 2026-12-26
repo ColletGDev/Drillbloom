@@ -194,6 +194,15 @@ test('qazıcının görünüşü 5, 10, 15, 20 və 30-cu səviyyədə dəyişir'
   for (let i = 0; i < DQ.DRILL_LV.length; i++) assert.ok(DQ.STRINGS.az['tier' + i]);
 });
 
+test('10, 20 və 30-cu səviyyələrdə ayrıca yeni hissə açılışı yaranır', () => {
+  const g = newGame(0);
+  for (const level of [10, 20, 30]) {
+    g.s.lv = level - 1; g.s.xp = 0; g.events.length = 0; g.recalc();
+    g.addXp(DQ.xpNeed(level - 1));
+    assert.ok(g.events.some(e => e.type === 'unlock' && e.a === level));
+  }
+});
+
 test('daş torpaqdan ən azı 2.5 dəfə yavaş qazılır, güc artandan sonra da', () => {
   const speed = (m, over, up) => {
     const g = newGame(over.layer || 0, over);

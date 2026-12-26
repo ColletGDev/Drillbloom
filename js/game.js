@@ -182,6 +182,7 @@
         s.lv++;
         this.recalc();
         this.emit('level', s.lv);
+        if ([10, 20, 30].includes(s.lv)) this.emit('unlock', s.lv);
       }
     }
 

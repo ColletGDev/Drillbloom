@@ -119,6 +119,7 @@
             break;
           }
           this.run([0, 2, 4, 7], 0.22, 'square', 0.07, 0.07); break;
+        case 'unlock': this.hiss(0.35, 1900, 0.3); this.run([0, 4, 7, 11, 14], 0.3, 'triangle', 0.11, 0.08, 0.05, 1); break;
         case 'sold': this.run([0, 2, 4, 7, 9], 0.12, 'triangle', 0.12, 0.045); break;
         case 'bought': this.tone(220, 0.16, 'sawtooth', 0.07, 2.6); this.run([7], 0.2, 'triangle', 0.1, 0, 0.1); break;
         case 'quota': case 'won': this.run([0, 2, 4, 7, 9, 11], 0.4, 'triangle', 0.12, 0.1, 0, 0); break;

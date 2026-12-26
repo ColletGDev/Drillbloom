@@ -512,7 +512,8 @@
       else if (e.type === 'prestige') this.toast(t('e_prestige', e.a), 'good');
       else if (e.type === 'home' && e.a === 'dead') this.toast(t('e_dead'), 'warn');
       else if (e.type === 'home' && e.a === 'rescue') this.toast(t('e_rescue', e.b), 'warn');
-      else if (e.type === 'level' && DQ.drillTier(e.a) > DQ.drillTier(e.a - 1)) this.banner(t('e_evolve', e.a), t('tier' + DQ.drillTier(e.a)));
+      else if (e.type === 'level' && DQ.drillTier(e.a) > DQ.drillTier(e.a - 1) && ![10, 20, 30].includes(e.a)) this.banner(t('e_evolve', e.a), t('tier' + DQ.drillTier(e.a)));
+      else if (e.type === 'unlock') this.banner(t('e_unlock', e.a), t('tier' + DQ.drillTier(e.a)));
       else if (e.type === 'order') this.toast(t('e_order'));
       else if (e.type === 'orderdone') this.toast(t('e_orderdone', DQ.money(e.a)), 'good');
       else if (e.type === 'orderlate') this.toast(t('e_orderlate'), 'warn');
