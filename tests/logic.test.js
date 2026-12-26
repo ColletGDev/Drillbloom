@@ -150,6 +150,25 @@ test('kvota layı açır, dibi deşəndə növbəti qat başlayır', () => {
   assert.ok(g.docked);
 });
 
+test('ən dərin qata çatmaq səviyyəni və təkmilləşdirmələri sıfırlayıb daimi prestij gücü verir', () => {
+  const g = newGame(4, { layer: 4, maxLayer: 4, quotaDone: true, lv: 30, xp: 12, money: 9876, store: { diamond: 42 } });
+  Object.assign(g.s.up, { power: 3, tank: 2, furnace: 1 });
+  g.recalc();
+  assert.ok(g.goLayer(DQ.LAYERS.length));
+  assert.equal(g.s.prestige, 1);
+  assert.equal(g.s.lv, 0);
+  assert.equal(g.s.xp, 0);
+  assert.ok(Object.values(g.s.up).every(level => level === 0));
+  assert.equal(g.s.money, 9876);
+  assert.deepEqual(g.s.store, { diamond: 42 });
+  assert.equal(g.s.layer, DQ.LAYERS.length);
+  assert.equal(g.s.maxLayer, DQ.LAYERS.length);
+  assert.equal(g.st.power, 1.1);
+  assert.equal(JSON.parse(JSON.stringify(g.s)).prestige, 1);
+  assert.ok(g.events.some(e => e.type === 'prestige' && e.a === 1));
+  assert.ok(Math.abs(DQ.stats(Object.fromEntries(Object.keys(DQ.UPGRADES).map(id => [id, 0])), 0, 2).power - 1.21) < 1e-10);
+});
+
 test('bağlı lay kvotasız deşilmir', () => {
   const g = newGame(0);
   g.s.py = g.world.H - 16; g.s.up.power = 40; g.recalc(); g.s.fuel = 999;

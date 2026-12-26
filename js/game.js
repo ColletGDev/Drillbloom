@@ -52,7 +52,7 @@
       if (!this.s.quotaDone && this.quotaList().every(q => q.done >= q.need)) this.deliver();
     }
 
-    recalc() { this.st = DQ.stats(this.s.up, this.s.lv); }
+    recalc() { this.st = DQ.stats(this.s.up, this.s.lv, this.s.prestige || 0); }
     emit(type, a, b, c) { if (this.events.length < 400) this.events.push({ type, a, b, c }); }
     isOpen(layer) { return layer < this.s.maxLayer || this.s.quotaDone; }
 
@@ -514,7 +514,7 @@
       if (i > s.maxLayer) {
         if (!s.quotaDone) return false;
         s.maxLayer = i; s.quota = {}; s.quotaDone = false;
-        if (i >= DQ.LAYERS.length && !s.won) { s.won = true; this.emit('won'); }
+        if (i >= DQ.LAYERS.length && !s.won) { s.won = true; this.emit('won'); this.prestige(); }
       }
       s.song = DQ.nextSong(i, s.song || DQ.nextSong(s.layer), i === s.layer);
       s.layer = i;
@@ -526,6 +526,15 @@
       this.reveal();
       this.emit('layer', i);
       return true;
+    }
+
+    prestige() {
+      const s = this.s;
+      s.prestige = (s.prestige || 0) + 1;
+      s.lv = 0; s.xp = 0;
+      for (const id in s.up) s.up[id] = 0;
+      this.recalc();
+      this.emit('prestige', s.prestige);
     }
   }
 

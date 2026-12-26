@@ -42,6 +42,7 @@
       order: 'Sifariş', orderGive: 'Təhvil ver', e_order: 'Müştəri gəldi: yeni sifariş var', e_orderdone: 'Sifariş ödənildi: +{0}', e_orderlate: 'Müştəri gözləmədi, getdi',
       chest: 'Xəzinə sandığı!', c_boost: 'Güc ×{0}, evə qədər', c_skin: 'Yeni rəng', skins: 'Rənglər', skinsHint: 'Şaxtadakı xəzinə sandıqlarından çıxır.',
       daily: 'Gündəlik', daily_mine: '30 filiz qaz', daily_sell: '$250 sat', daily_chest: '1 sandıq aç', daily_streak: 'Seriya: {0}', dailyDone: 'Bitdi', e_daily: 'Gündəlik tapşırıq bitdi: +{0}',
+      e_prestige: 'Prestij {0}: qazma gücü daimi +10%',
       tut0: 'Basıb sürüşdür və aşağı qaz', tut1: 'Filizi qır, parçalar özü sənə gələcək', tut2: 'Yük dolanda yuxarı qayıt', tut3: '"Hamısını sat" düyməsinə bas', tut4: 'Emalatxanada qazıcını gücləndir',
     },
     en: {
@@ -80,6 +81,7 @@
       order: 'Order', orderGive: 'Hand over', e_order: 'A customer is here with a new order', e_orderdone: 'Order paid: +{0}', e_orderlate: 'The customer got tired of waiting',
       chest: 'Treasure chest!', c_boost: 'Power ×{0} until home', c_skin: 'New colour', skins: 'Colours', skinsHint: 'Found in treasure chests in the mine.',
       daily: 'Daily', daily_mine: 'Mine 30 ore', daily_sell: 'Sell $250', daily_chest: 'Open 1 chest', daily_streak: 'Streak: {0}', dailyDone: 'Complete', e_daily: 'Daily task complete: +{0}',
+      e_prestige: 'Prestige {0}: permanent drill power +10%',
       tut0: 'Press and drag, dig down', tut1: 'Break the ore, chunks fly to you', tut2: 'Go back up when cargo is full', tut3: 'Press "Sell all"', tut4: 'Upgrade your drill in the workshop',
     },
     tr: {
@@ -118,6 +120,7 @@
       order: 'Sipariş', orderGive: 'Teslim et', e_order: 'Müşteri geldi: yeni sipariş var', e_orderdone: 'Sipariş ödendi: +{0}', e_orderlate: 'Müşteri beklemekten sıkıldı, gitti',
       chest: 'Hazine sandığı!', c_boost: 'Güç ×{0}, eve kadar', c_skin: 'Yeni renk', skins: 'Renkler', skinsHint: 'Madendeki hazine sandıklarından çıkar.',
       daily: 'Günlük', daily_mine: '30 cevher kaz', daily_sell: '$250 sat', daily_chest: '1 sandık aç', daily_streak: 'Seri: {0}', dailyDone: 'Tamamlandı', e_daily: 'Günlük görev tamamlandı: +{0}',
+      e_prestige: 'Prestij {0}: kalıcı kazma gücü +%10',
       tut0: 'Basılı tutup sürükle, aşağı kaz', tut1: 'Cevheri kır, parçalar sana gelir', tut2: 'Yük dolunca yukarı dön', tut3: '"Hepsini sat" düğmesine bas', tut4: 'Atölyede matkabını güçlendir',
     },
     ru: {
@@ -156,6 +159,7 @@
       order: 'Заказ', orderGive: 'Отдать', e_order: 'Пришёл покупатель: есть новый заказ', e_orderdone: 'Заказ оплачен: +{0}', e_orderlate: 'Покупатель не дождался и ушёл',
       chest: 'Сундук с сокровищем!', c_boost: 'Сила ×{0} до дома', c_skin: 'Новый цвет', skins: 'Цвета', skinsHint: 'Попадаются в сундуках в шахте.',
       daily: 'Задание дня', daily_mine: 'Добудь 30 руды', daily_sell: 'Продай на $250', daily_chest: 'Открой 1 сундук', daily_streak: 'Серия: {0}', dailyDone: 'Выполнено', e_daily: 'Задание дня выполнено: +{0}',
+      e_prestige: 'Престиж {0}: сила бура навсегда +10%',
       tut0: 'Нажми и веди, копай вниз', tut1: 'Ломай руду, куски сами прилетят', tut2: 'Груз полон? Возвращайся наверх', tut3: 'Нажми «Продать всё»', tut4: 'Улучши бур в мастерской',
     },
     es: {
@@ -194,6 +198,7 @@
       order: 'Pedido', orderGive: 'Entregar', e_order: 'Llegó un cliente con un pedido nuevo', e_orderdone: 'Pedido pagado: +{0}', e_orderlate: 'El cliente se cansó de esperar',
       chest: '¡Cofre del tesoro!', c_boost: 'Fuerza ×{0} hasta casa', c_skin: 'Color nuevo', skins: 'Colores', skinsHint: 'Salen de los cofres de la mina.',
       daily: 'Diaria', daily_mine: 'Extrae 30 minerales', daily_sell: 'Vende $250', daily_chest: 'Abre 1 cofre', daily_streak: 'Racha: {0}', dailyDone: 'Completada', e_daily: 'Tarea diaria completada: +{0}',
+      e_prestige: 'Prestigio {0}: fuerza permanente del taladro +10%',
       tut0: 'Mantén pulsado, arrastra y excava', tut1: 'Rompe el mineral, los trozos vienen a ti', tut2: 'Vuelve arriba con la carga llena', tut3: 'Pulsa "Vender todo"', tut4: 'Mejora tu taladro en el taller',
     },
     de: {
@@ -232,6 +237,7 @@
       order: 'Auftrag', orderGive: 'Übergeben', e_order: 'Ein Kunde ist da: neuer Auftrag', e_orderdone: 'Auftrag bezahlt: +{0}', e_orderlate: 'Der Kunde wollte nicht mehr warten',
       chest: 'Schatztruhe!', c_boost: 'Kraft ×{0} bis nach Hause', c_skin: 'Neue Farbe', skins: 'Farben', skinsHint: 'Stecken in Schatztruhen in der Mine.',
       daily: 'Tagesziel', daily_mine: 'Baue 30 Erz ab', daily_sell: 'Verkaufe für $250', daily_chest: 'Öffne 1 Truhe', daily_streak: 'Serie: {0}', dailyDone: 'Erledigt', e_daily: 'Tagesziel geschafft: +{0}',
+      e_prestige: 'Prestige {0}: dauerhaft +10 % Bohrkraft',
       tut0: 'Drücken, ziehen und nach unten graben', tut1: 'Brich das Erz, die Brocken fliegen zu dir', tut2: 'Fracht voll? Fahr nach oben', tut3: 'Tippe auf „Alles verkaufen“', tut4: 'Verbessere deinen Bohrer in der Werkstatt',
     },
     fr: {
@@ -270,6 +276,7 @@
       order: 'Commande', orderGive: 'Remettre', e_order: 'Un client arrive avec une commande', e_orderdone: 'Commande payée : +{0}', e_orderlate: 'Le client en a eu assez d’attendre',
       chest: 'Coffre au trésor !', c_boost: 'Force ×{0} jusqu’à la base', c_skin: 'Nouvelle couleur', skins: 'Couleurs', skinsHint: 'Elles sortent des coffres de la mine.',
       daily: 'Défi du jour', daily_mine: 'Extrais 30 minerais', daily_sell: 'Vends pour 250 $', daily_chest: 'Ouvre 1 coffre', daily_streak: 'Série : {0}', dailyDone: 'Terminé', e_daily: 'Défi quotidien terminé : +{0}',
+      e_prestige: 'Prestige {0} : puissance permanente +10 %',
       tut0: 'Appuie, glisse et creuse vers le bas', tut1: 'Casse le minerai, les morceaux viennent à toi', tut2: 'Remonte quand la cargaison est pleine', tut3: 'Appuie sur « Tout vendre »', tut4: 'Améliore ta foreuse à l’atelier',
     },
     pt: {
@@ -308,6 +315,7 @@
       order: 'Pedido', orderGive: 'Entregar', e_order: 'Chegou um cliente com um novo pedido', e_orderdone: 'Pedido pago: +{0}', e_orderlate: 'O cliente cansou de esperar',
       chest: 'Baú do tesouro!', c_boost: 'Força ×{0} até a base', c_skin: 'Cor nova', skins: 'Cores', skinsHint: 'Saem dos baús de tesouro da mina.',
       daily: 'Diária', daily_mine: 'Extraia 30 minérios', daily_sell: 'Venda $250', daily_chest: 'Abra 1 baú', daily_streak: 'Sequência: {0}', dailyDone: 'Concluída', e_daily: 'Tarefa diária concluída: +{0}',
+      e_prestige: 'Prestígio {0}: poder permanente da broca +10%',
       tut0: 'Pressione, arraste e cave para baixo', tut1: 'Quebre o minério, os pedaços vêm até você', tut2: 'Volte quando a carga encher', tut3: 'Toque em "Vender tudo"', tut4: 'Melhore sua broca na oficina',
     },
   };

@@ -122,6 +122,7 @@
         case 'sold': this.run([0, 2, 4, 7, 9], 0.12, 'triangle', 0.12, 0.045); break;
         case 'bought': this.tone(220, 0.16, 'sawtooth', 0.07, 2.6); this.run([7], 0.2, 'triangle', 0.1, 0, 0.1); break;
         case 'quota': case 'won': this.run([0, 2, 4, 7, 9, 11], 0.4, 'triangle', 0.12, 0.1, 0, 0); break;
+        case 'prestige': this.run([0, 4, 7, 11, 14, 19], 0.36, 'triangle', 0.13, 0.09, 0, 1); break;
         case 'promo': this.run([0, 2, 4, 7, 9, 11, 14], 0.3, 'square', 0.06, 0.07); break;
         case 'rocket': this.tone(500, 0.5, 'sine', 0.05, 3.2); break;
         case 'firework': this.hiss(0.8, 420, 0.4); this.tone(110, 0.35, 'triangle', 0.2, 0.4); this.hiss(0.5, 5200, 0.06); break;
