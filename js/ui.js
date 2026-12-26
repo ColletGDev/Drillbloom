@@ -436,7 +436,7 @@
       const can = !s.quotaDone && list.some(q => q.have > 0 && q.done < q.need);
       const part = list.reduce((a, q) => a + q.done, 0) / list.reduce((a, q) => a + q.need, 0);
       let rows = '';
-      for (let i = Math.max(0, top - 7); i <= Math.max(3, top + 2); i++) {
+      for (let i = 0; i <= Math.max(3, top + 2); i++) {
         const here = i === s.layer, next = i === top + 1, name = `<b>${i + 1}. ${DQ.layerName(i)}</b>`;
         rows += `<div class="lay${here ? ' here' : next ? ' next' : i > top ? ' far' : ''}" data-i="${i}"><div class="grow">${name}${here ? `<em>${t('here')}</em>` : ''}${next && !s.quotaDone ? `<div class="asks">${list.map(q => {
           const give = Math.min(q.have, q.need - q.done);
