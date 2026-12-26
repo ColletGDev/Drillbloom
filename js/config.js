@@ -150,9 +150,9 @@
   };
 
   // Səviyyələrdən hesablanan bütün göstəricilər
-  DQ.stats = function (up, drillLv) {
+  DQ.stats = function (up, drillLv, prestige = 0) {
     return {
-      power: Math.pow(1.22, up.power) * (1 + 0.05 * drillLv),
+      power: Math.pow(1.1, prestige) * Math.pow(1.22, up.power) * (1 + 0.05 * drillLv),
       fuel: 32 + 9 * up.tank,
       cargo: Math.round(50 * Math.pow(1.2, up.cargo) + 8 * up.drone),
       speed: 19 * (1 + 0.09 * up.engine),

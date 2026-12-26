@@ -203,6 +203,25 @@ test('kvota layı açır, dibi deşəndə növbəti qat başlayır', () => {
   assert.ok(g.docked);
 });
 
+test('ən dərin qata çatmaq səviyyəni və təkmilləşdirmələri sıfırlayıb daimi prestij gücü verir', () => {
+  const g = newGame(4, { layer: 4, maxLayer: 4, quotaDone: true, lv: 30, xp: 12, money: 9876, store: { diamond: 42 } });
+  Object.assign(g.s.up, { power: 3, tank: 2, furnace: 1 });
+  g.recalc();
+  assert.ok(g.goLayer(DQ.LAYERS.length));
+  assert.equal(g.s.prestige, 1);
+  assert.equal(g.s.lv, 0);
+  assert.equal(g.s.xp, 0);
+  assert.ok(Object.values(g.s.up).every(level => level === 0));
+  assert.equal(g.s.money, 9876);
+  assert.deepEqual(g.s.store, { diamond: 42 });
+  assert.equal(g.s.layer, DQ.LAYERS.length);
+  assert.equal(g.s.maxLayer, DQ.LAYERS.length);
+  assert.equal(g.st.power, 1.1);
+  assert.equal(JSON.parse(JSON.stringify(g.s)).prestige, 1);
+  assert.ok(g.events.some(e => e.type === 'prestige' && e.a === 1));
+  assert.ok(Math.abs(DQ.stats(Object.fromEntries(Object.keys(DQ.UPGRADES).map(id => [id, 0])), 0, 2).power - 1.21) < 1e-10);
+});
+
 test('bağlı lay kvotasız deşilmir', () => {
   const g = newGame(0);
   g.s.py = g.world.H - 16; g.s.up.power = 40; g.recalc(); g.s.fuel = 999;
@@ -221,11 +240,36 @@ test('lava gövdəni əridir, yük itir, oyunçu evdə oyanır', () => {
   assert.equal(g.s.hull, g.st.hull);
 });
 
+test('lava yaxınlaşanda xəbərdarlıq səsi üçün bir dəfəlik hadisə yaranır', () => {
+  const g = newGame(1);
+  g.s.px = 100; g.s.py = SURF + 40;
+  const x = 108, y = g.s.py | 0;
+  g.world.c[y * W + x] = M.LAVA;
+  g.scanFluids();
+  g.scanFluids();
+  assert.equal(g.inLava, 0);
+  assert.equal(g.events.filter(e => e.type === 'lavaclose').length, 1);
+  g.world.c[y * W + x] = M.AIR;
+  g.scanFluids();
+  g.world.c[y * W + x] = M.LAVA;
+  g.scanFluids();
+  assert.equal(g.events.filter(e => e.type === 'lavaclose').length, 2);
+});
+
 test('qazıcının görünüşü 5, 10, 15, 20 və 30-cu səviyyədə dəyişir', () => {
   const change = [];
   for (let lv = 1; lv <= 60; lv++) if (DQ.drillTier(lv) !== DQ.drillTier(lv - 1)) change.push(lv);
   assert.deepEqual(change, [5, 10, 15, 20, 30]);
   for (let i = 0; i < DQ.DRILL_LV.length; i++) assert.ok(DQ.STRINGS.az['tier' + i]);
+});
+
+test('10, 20 və 30-cu səviyyələrdə ayrıca yeni hissə açılışı yaranır', () => {
+  const g = newGame(0);
+  for (const level of [10, 20, 30]) {
+    g.s.lv = level - 1; g.s.xp = 0; g.events.length = 0; g.recalc();
+    g.addXp(DQ.xpNeed(level - 1));
+    assert.ok(g.events.some(e => e.type === 'unlock' && e.a === level));
+  }
 });
 
 test('daş torpaqdan ən azı 2.5 dəfə yavaş qazılır, güc artandan sonra da', () => {
@@ -282,6 +326,19 @@ test('sifariş: gəlir, "hamısını sat" ona toxunmur, ödənir və ya vaxtı k
   assert.ok(g.events.some(e => e.type === 'orderlate'));
 });
 
+test('sifariş son 30 saniyədə bir dəfə həyəcan verir', () => {
+  const g = newGame(0);
+  g.s.order = { items: [['coal', 1]], pay: 1, until: 100, warned: false };
+  g.s.play = 69.98;
+  g.updateOrder();
+  assert.equal(g.events.filter(e => e.type === 'orderwarning').length, 0);
+  g.s.play = 70;
+  g.updateOrder();
+  g.updateOrder();
+  assert.equal(g.events.filter(e => e.type === 'orderwarning').length, 1);
+  assert.equal(g.s.order.warned, true);
+});
+
 test('sifariş sobanı bağlamır: filizi hara verəcəyini oyunçu seçir', () => {
   const g = newGame(1);
   g.s.up.furnace = 7; g.recalc();
@@ -296,6 +353,28 @@ test('sifariş sobanı bağlamır: filizi hara verəcəyini oyunçu seçir', () 
   assert.deepEqual(g.loadAll(), { copper: 5 });
 });
 
+test('gündəlik tapşırıq saxlanır, tamamlanma bonus verir və ardıcıl günlər seriyanı artırır', () => {
+  const g = newGame(0), day = '2025-01-01';
+  g.s.daily = { day: '', id: '', progress: 0, goal: 0, streak: 0, lastDone: '', complete: false };
+  g.syncDaily(day);
+  const task = g.s.daily;
+  assert.ok(['mine', 'sell', 'chest'].includes(task.id));
+  assert.equal(g.dailyProgress(task.id, task.goal - 1, day), 0);
+  const reward = g.dailyProgress(task.id, 1, day);
+  assert.ok(reward > 0);
+  assert.equal(task.complete, true);
+  assert.equal(task.streak, 1);
+  assert.equal(JSON.parse(JSON.stringify(g.s)).daily.lastDone, day);
+  assert.ok(g.events.some(e => e.type === 'daily' && e.a === reward));
+
+  g.syncDaily('2025-01-02');
+  assert.equal(g.s.daily.streak, 1);
+  g.dailyProgress(g.s.daily.id, g.s.daily.goal, '2025-01-02');
+  assert.equal(g.s.daily.streak, 2);
+  g.syncDaily('2025-01-04');
+  assert.equal(g.s.daily.streak, 0);
+});
+
 test('xəzinə: 2-4 sandıq və kəşfiyyat bonusları bir dəfə açılır, yaddaşda qalır', () => {
   for (let i = 0; i < 6; i++) for (let seed = 1; seed < 12; seed++) {
     const w = DQ.World.generate(i, seed);
@@ -305,12 +384,14 @@ test('xəzinə: 2-4 sandıq və kəşfiyyat bonusları bir dəfə açılır, yad
   const kinds = new Set();
   for (let k = 0; k < 60; k++) {
     const g = newGame(0), c = g.world.chests[0];
+    g.s.daily.complete = true;
     Math.random = DQ.rng(k + 1);
     g.docked = false; g.s.px = c.x; g.s.py = c.y - 6;
     for (let i = 0; i < 30; i++) g.update({ x: 0, y: 1 });
     const e = g.events.filter(q => q.type === 'chest');
     assert.equal(e.length, 1);
     kinds.add(e[0].a);
+    assert.equal(e[0].d, e[0].a === 'skin' ? 'rare' : e[0].a === 'boost' ? 'uncommon' : 'common');
     if (e[0].a === 'money') assert.ok(g.s.money === e[0].b && e[0].b > 20);
     if (e[0].a === 'skin') assert.ok(DQ.SKINS[g.s.skin] && g.s.skins.includes(g.s.skin));
     if (e[0].a === 'boost') { assert.ok(g.s.boost); g.home('rescue'); assert.equal(g.s.boost, false); }
@@ -413,6 +494,13 @@ test('hər yeni şaxtada mahnı dəyişir və hamısının 8 dildə adı var', (
     heard.add(prev = g.s.song);
   }
   assert.ok(heard.size >= 7);
+});
+
+test('hər qat hekayəsini bütün səkkiz dildə göstərmək üçün tərcümə var', () => {
+  for (const layer of DQ.LAYERS) for (const lang of DQ.LANGS) {
+    assert.ok(DQ.STRINGS[lang]['story_' + layer.key], lang + '.' + layer.key);
+  }
+  for (const lang of DQ.LANGS) assert.ok(DQ.STRINGS[lang].story_abyss, lang + '.abyss');
 });
 
 test('ikonların sətirləri bərabərdir və hər təkmilləşdirmənin ikonu var', () => {
