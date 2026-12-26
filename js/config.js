@@ -49,6 +49,23 @@
       };
     }
   });
+  DQ.POTIONS = {
+    fuel: { value: 1, color: [247, 182, 60] },
+    hull: { value: 1, color: [226, 55, 74] },
+    speed: { value: 1, color: [99, 202, 255] },
+    cargo: { value: 1, color: [141, 107, 214] },
+    magnet: { value: 1, color: [255, 115, 185] },
+    cooling: { value: 1, color: [82, 214, 231] },
+    calm: { value: 1, color: [126, 201, 145] },
+    patience: { value: 1, color: [242, 170, 102] },
+    glow: { value: 1, color: [255, 220, 92] },
+    reserve: { value: 1, color: [201, 230, 160] },
+  };
+  Object.entries(DQ.POTIONS).forEach(([key, potion], i) => {
+    const id = 'potion_' + key;
+    potion.id = id;
+    DQ.ITEMS[id] = { id, ore: i % DQ.ORES.length, ingot: false, value: potion.value, potion: key };
+  });
 
   const solid = DQ.SOLID = new Uint8Array(64);
   const mobile = DQ.MOBILE = new Uint8Array(64);

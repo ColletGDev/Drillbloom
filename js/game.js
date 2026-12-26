@@ -23,6 +23,7 @@
       order: null, nextOrder: 0, known: {},  // sifariş, növbətinin vaxtı, tanınan filizlər
       boost: false, skin: '', skins: [],     // xəzinədən çıxanlar
       survey: 0, shield: 0, surge: 0, sites: {},
+      effects: {}, reserve: false,
       song: '',                              // bu şaxtanın mahnısı, boşdursa qatın özününkü
       daily: { day: '', id: '', progress: 0, goal: 0, streak: 0, lastDone: '', complete: false },
       prestige: 0,
@@ -33,6 +34,7 @@
   class Game {
     constructor(state, world) {
       this.s = state || newState();
+      this.s.effects = Object.assign({}, this.s.effects);
       this.world = world || DQ.World.generate(this.s.layer, this.s.seed, this.isOpen(this.s.layer));
       this.events = [];
       this.bits = [];       // yerə tökülən filiz parçaları
@@ -64,6 +66,10 @@
 
     get depth() { return Math.max(0, (this.s.py + this.st.radius - SURF) / CPM); }
     get cargoCount() { let n = 0; for (const k in this.s.cargo) n += this.s.cargo[k]; return n; }
+    isRareRevealed(index) {
+      const m = this.world.c[index];
+      return this.s.effects.glow > 0 && m >= M.ORE && m < M.ORE + ORES.length && ORES[m - M.ORE].glow === true;
+    }
 
     // input: { x, y } uzunluğu 0..1
     update(input) {
@@ -71,6 +77,7 @@
       s.play += DT;
       this.syncDaily();
       for (const id of ['survey', 'shield', 'surge']) s[id] = Math.max(0, s[id] - DT);
+      for (const id in s.effects) s.effects[id] = Math.max(0, s.effects[id] - DT);
       let ix = input.x, iy = input.y;
       const mag = Math.min(1, Math.hypot(ix, iy));
       const active = mag > 0.08;
@@ -105,7 +112,7 @@
         s.fuel = Math.max(0, s.fuel - DT * (active ? 1 + this.dig * 0.35 : 0.15) * st.fuelUse);
         if (!this.lowWarn && s.fuel < st.fuel * 0.3) { this.lowWarn = true; this.emit('lowfuel'); }
         if (this.inLava) {
-          s.hull -= DT * 26 * (1 - st.heat) * (s.shield > 0 ? 0.35 : 1) * Math.min(1, this.inLava / 8);
+          s.hull -= DT * 26 * (1 - st.heat) * (s.shield > 0 ? 0.35 : 1) * (s.effects.cooling > 0 ? 0.5 : 1) * Math.min(1, this.inLava / 8);
           if (s.hull <= 0) { this.home('dead'); return; }
         }
         if (this.depth + DQ.layerOffset(s.layer) > s.stats.deep) s.stats.deep = this.depth + DQ.layerOffset(s.layer);
@@ -123,7 +130,7 @@
         if (this.sonarT <= 0) { this.sonarT = 12; this.scanSonar(); }
       } else this.sonarT = 0;
       this.updateEvent(DT);
-      w.step(s.py - 120, s.py + 120);
+      w.step(s.py - 120, s.py + 120, s.effects.calm > 0);
       while (w.reactions.length) { const y = w.reactions.pop(), x = w.reactions.pop(); this.emit('steam', x, y); }
 
       // Dibi deşdi: növbəti qat
@@ -197,7 +204,7 @@
 
     drillCells(dx, dy, empty) {
       const s = this.s, w = this.world, c = w.c, R = this.st.radius + 1.2;
-      const power = DQ.bite(this.st.power * (s.boost ? DQ.BOOST : 1), w.layer.hard) * (empty ? 0.3 : 1);
+      const power = DQ.bite(this.st.power * (s.boost ? DQ.BOOST : 1) * (s.effects.speed > 0 ? 1.3 : 1), w.layer.hard) * (empty ? 0.3 : 1);
       let broke = 0, touch = 0, hardest = 0, bed = false;
       for (let y = Math.max(0, Math.floor(s.py - R)); y <= Math.min(w.H - 1, s.py + R); y++) {
         for (let x = Math.max(0, Math.floor(s.px - R)); x <= Math.min(W - 1, s.px + R); x++) {
@@ -299,16 +306,17 @@
 
     updateBits() {
       const s = this.s, w = this.world, st = this.st, R = st.radius + 0.8;
-      const cap = st.cargo;
+      const cap = st.cargo + (s.effects.cargo > 0 ? 5 : 0);
+      const magnet = st.magnet + (s.effects.magnet > 0 ? 18 : 0);
       let count = this.cargoCount, got = 0, gotOre = -1;
       const bits = this.bits;
       for (let k = bits.length - 1; k >= 0; k--) {
         const b = bits[k];
         b.age += DT;
         const dx = s.px - b.x, dy = s.py - b.y, d = Math.hypot(dx, dy);
-        if (d < st.magnet && count < cap && b.age > 0.12) {
+        if (d < magnet && count < cap && b.age > 0.12) {
           b.rest = false;
-          const pull = 34 + Math.hypot(this.vx, this.vy) + (1 - d / st.magnet) * 26;
+          const pull = 34 + Math.hypot(this.vx, this.vy) + (1 - d / magnet) * 26;
           const q = Math.min(1, DT * 7);
           b.vx += (dx / (d || 1) * pull - b.vx) * q;
           b.vy += (dy / (d || 1) * pull - b.vy) * q;
@@ -364,7 +372,9 @@
     // why: 'rescue' yükün yarısını, 'dead' hamısını itirir
     home(why) {
       const s = this.s;
-      const keep = why === 'rescue' ? 0.5 : why === 'dead' ? 0 : 1;
+      const protectedCargo = why === 'dead' && s.reserve;
+      const keep = why === 'rescue' ? 0.5 : why === 'dead' && !protectedCargo ? 0 : 1;
+      if (protectedCargo) s.reserve = false;
       if (why === 'dead') this.emit('boom', s.px, s.py);
       let lost = 0;
       for (const id in s.cargo) { const k = Math.floor(s.cargo[id] * keep); lost += s.cargo[id] - k; s.cargo[id] = k; }
@@ -388,24 +398,61 @@
 
     sell(id, quiet, n = this.s.store[id] || 0) {
       const s = this.s;
-      if (!n) return 0;
+      if (!n || ITEMS[id].potion) return 0;
       const gain = Math.max(1, Math.round(n * this.price(id).each));
       this.take(id, n);
       s.money += gain; s.stats.earned += gain;
       this.dailyProgress('sell', gain);
-      if (!quiet) this.emit('sold', gain);
+      if (!quiet) { this.emit('sold', gain); this.maybePotion(); }
       return gain;
     }
     sellable() {
       let sum = 0;
-      for (const id in this.s.store) if (!this.s.keep[id]) sum += this.spare(id) * this.price(id).each;
+      for (const id in this.s.store) if (!this.s.keep[id] && !ITEMS[id].potion) sum += this.spare(id) * this.price(id).each;
       return Math.round(sum);
     }
     sellAll() {
       let sum = 0;
-      for (const id of Object.keys(this.s.store)) if (!this.s.keep[id]) sum += this.sell(id, true, this.spare(id));
-      if (sum) this.emit('sold', sum);
+      for (const id of Object.keys(this.s.store)) if (!this.s.keep[id] && !ITEMS[id].potion) sum += this.sell(id, true, this.spare(id));
+      if (sum) { this.emit('sold', sum); this.maybePotion(); }
       return sum;
+    }
+    drink(id) {
+      const s = this.s, item = ITEMS[id];
+      if (!item || !item.potion || !(s.store[id] > 0)) return false;
+      if (item.potion === 'patience' && !s.order) return false;
+      switch (item.potion) {
+        case 'fuel': s.fuel = this.st.fuel; break;
+        case 'hull': s.hull = Math.max(s.hull, this.st.hull * 0.5); break;
+        case 'speed': s.effects.speed = 30; break;
+        case 'cargo': s.effects.cargo = 60; break;
+        case 'magnet': s.effects.magnet = 30; break;
+        case 'cooling': s.effects.cooling = 45; break;
+        case 'calm': s.effects.calm = 30; break;
+        case 'patience': s.order.until += 60; break;
+        case 'glow': s.effects.glow = 60; break;
+        case 'reserve': s.reserve = true; break;
+        default: return false;
+      }
+      this.take(id, 1);
+      this.emit('potionused', item.potion);
+      return true;
+    }
+    addPotion(key, source, chest) {
+      const potion = DQ.POTIONS[key];
+      if (!potion) return false;
+      this.s.store[potion.id] = (this.s.store[potion.id] || 0) + 1;
+      if (source === 'chest') this.emit('chest', 'potion', potion.id, chest, 'rare');
+      else this.emit('potiondrop', key);
+      return true;
+    }
+    randomPotion() {
+      const keys = Object.keys(DQ.POTIONS);
+      return keys[Math.floor(Math.random() * keys.length)];
+    }
+    maybePotion() {
+      if (Math.random() >= 0.01) return false;
+      return this.addPotion(this.randomPotion(), 'sale');
     }
 
     // --- sifariş ---
@@ -458,7 +505,9 @@
       }
     }
     loot(c) {
-      const s = this.s, left = Object.keys(DQ.SKINS).filter(k => !s.skins.includes(k)), q = Math.random();
+      const s = this.s, left = Object.keys(DQ.SKINS).filter(k => !s.skins.includes(k)), roll = Math.random();
+      if (roll < 0.04) { this.addPotion(this.randomPotion(), 'chest', c); this.dailyProgress('chest', 1); return; }
+      const q = (roll - 0.04) / 0.96;
       if (q < 0.24 && left.length) {
         s.skin = left[Math.floor(Math.random() * left.length)]; s.skins.push(s.skin);
         this.emit('chest', 'skin', s.skin, c, 'rare');

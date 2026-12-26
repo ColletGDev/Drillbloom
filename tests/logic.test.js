@@ -112,6 +112,160 @@ test('filiz toplanır, yük həddini aşmır, evdə boşalır və satılır', ()
   assert.ok(g.s.lv > 0);
 });
 
+test('yanacaq iksiri anbardan birini götürüb çəni tam doldurur', () => {
+  const g = newGame(0);
+  g.s.store.potion_fuel = 2;
+  g.s.fuel = 1;
+  assert.equal(g.drink('potion_fuel'), true);
+  assert.equal(g.s.fuel, g.st.fuel);
+  assert.equal(g.s.store.potion_fuel, 1);
+  assert.equal(g.sell('potion_fuel'), 0);
+  assert.equal(g.sellable(), 0);
+  assert.equal(g.sellAll(), 0);
+  assert.equal(g.s.store.potion_fuel, 1);
+  assert.equal(g.drink('potion_fuel'), true);
+  assert.equal(g.s.store.potion_fuel, undefined);
+  assert.equal(g.drink('potion_fuel'), false);
+});
+
+test('möhkəmlik iksiri gövdəni yarıya qaytarır, artıq çoxdursa azaltmır', () => {
+  const g = newGame(0);
+  g.s.store.potion_hull = 2;
+  g.s.hull = 1;
+  assert.equal(g.drink('potion_hull'), true);
+  assert.equal(g.s.hull, g.st.hull / 2);
+  g.s.hull = g.st.hull * 0.8;
+  assert.equal(g.drink('potion_hull'), true);
+  assert.equal(g.s.hull, g.st.hull * 0.8);
+  assert.equal(g.s.store.potion_hull, undefined);
+});
+
+test('sürət iksiri 30 saniyəlik effekti aktivləşdirir və vaxtla bitir', () => {
+  const g = newGame(0);
+  g.s.store.potion_speed = 1;
+  assert.equal(g.drink('potion_speed'), true);
+  assert.equal(g.s.effects.speed, 30);
+  g.update({ x: 0, y: 0 });
+  assert.ok(g.s.effects.speed < 30 && g.s.effects.speed > 29.9);
+  g.s.effects.speed = 0.001;
+  g.update({ x: 0, y: 0 });
+  assert.equal(g.s.effects.speed, 0);
+});
+
+test('yük iksiri tutumu 5 artırır və 60 saniyəlik effekti saxlayır', () => {
+  const g = newGame(0);
+  g.s.store.potion_cargo = 1;
+  g.st.cargo = 1;
+  assert.equal(g.drink('potion_cargo'), true);
+  assert.equal(g.s.effects.cargo, 60);
+  g.bits = Array.from({ length: 6 }, () => ({
+    age: 1, x: g.s.px, y: g.s.py, vx: 0, vy: 0, ore: 0, rest: false,
+  }));
+  g.updateBits();
+  assert.equal(g.cargoCount, 6);
+});
+
+test('maqnit iksiri uzaqdakı filizi 30 saniyə qazıcıya çəkir', () => {
+  const g = newGame(0);
+  g.s.store.potion_magnet = 1;
+  g.st.magnet = 1;
+  assert.equal(g.drink('potion_magnet'), true);
+  assert.equal(g.s.effects.magnet, 30);
+  const ore = { age: 1, x: g.s.px + 15, y: g.s.py, vx: 0, vy: 0, ore: 0, rest: false };
+  const start = ore.x;
+  g.bits.push(ore);
+  g.updateBits();
+  assert.ok(ore.x < start);
+});
+
+test('soyutma iksiri 45 saniyə lava zərərini yarıya endirir', () => {
+  const g = newGame(3);
+  g.s.store.potion_cooling = 1;
+  assert.equal(g.drink('potion_cooling'), true);
+  assert.equal(g.s.effects.cooling, 45);
+  carve(g.world, 75, SURF + 20, 125, SURF + 70, M.LAVA);
+  g.s.py = SURF + 40; g.docked = false;
+  const before = g.s.hull;
+  g.update(STILL);
+  const damage = before - g.s.hull;
+  const fullDamage = (1 / 60) * 26 * (1 - g.st.heat) * Math.min(1, g.inLava / 8);
+  assert.ok(damage > 0);
+  assert.ok(Math.abs(damage - fullDamage * 0.5) < 1e-6);
+});
+
+test('sakitlik iksiri 30 saniyə su və lava axın addımlarını azaldır', () => {
+  const g = newGame(0);
+  g.s.store.potion_calm = 1;
+  assert.equal(g.drink('potion_calm'), true);
+  assert.equal(g.s.effects.calm, 30);
+  const y = 250, x = 100, i = y * W + x;
+  g.world.c.fill(M.AIR, y * W, (y + 2) * W);
+  g.world.c[i] = M.WATER;
+  g.world.live[y] = 1;
+  g.world.tick = 1;
+  g.s.py = y; g.docked = false;
+  g.update(STILL);
+  assert.equal(g.world.c[i], M.WATER);
+  g.update(STILL);
+  assert.equal(g.world.c[i + W], M.WATER);
+});
+
+test('gözləmə iksiri sifarişə 60 saniyə əlavə edir və sifariş olmayanda saxlanır', () => {
+  const g = newGame(0);
+  g.s.store.potion_patience = 1;
+  assert.equal(g.drink('potion_patience'), false);
+  assert.equal(g.s.store.potion_patience, 1);
+  g.s.order = { items: [], pay: 10, until: g.s.play + 5, warned: false };
+  assert.equal(g.drink('potion_patience'), true);
+  assert.equal(g.s.order.until, g.s.play + 65);
+  assert.equal(g.s.store.potion_patience, undefined);
+});
+
+test('parıltı iksiri 60 saniyəlik xəzinə və nadir filiz görünüşünü aktivləşdirir', () => {
+  const g = newGame(0);
+  g.s.store.potion_glow = 1;
+  assert.equal(g.drink('potion_glow'), true);
+  assert.equal(g.s.effects.glow, 60);
+  const index = 100 * W + 100;
+  g.world.c[index] = M.ORE + DQ.ORE_INDEX.amber;
+  g.world.seen[index] = 0;
+  assert.equal(g.isRareRevealed(index), true);
+  g.world.c[index] = M.ORE + DQ.ORE_INDEX.copper;
+  assert.equal(g.isRareRevealed(index), false);
+  g.s.effects.glow = 0;
+  g.world.c[index] = M.ORE + DQ.ORE_INDEX.amber;
+  assert.equal(g.isRareRevealed(index), false);
+});
+
+test('ehtiyat iksiri bir ölümü qoruyur, sonra birdəfəlik təsir bitir', () => {
+  const g = newGame(0);
+  g.s.store.potion_reserve = 1;
+  assert.equal(g.drink('potion_reserve'), true);
+  assert.equal(g.s.reserve, true);
+  g.s.cargo = { copper: 10 };
+  g.home('dead');
+  assert.equal(g.s.store.copper, 10);
+  assert.equal(g.s.reserve, false);
+  g.s.cargo = { copper: 5 };
+  g.home('dead');
+  assert.equal(g.s.store.copper, 10);
+  assert.equal(g.s.cargo.copper, undefined);
+});
+
+test('iksirlər sandıqdan və nadir satış bonusu kimi düşür', () => {
+  const g = newGame(0), c = g.world.chests[0], original = Math.random;
+  Math.random = () => 0;
+  try { g.loot(c); } finally { Math.random = original; }
+  assert.equal(g.s.store.potion_fuel, 1);
+  assert.ok(g.events.some(e => e.type === 'chest' && e.a === 'potion' && e.b === 'potion_fuel'));
+
+  g.s.store.coal = 2;
+  Math.random = () => 0;
+  try { assert.ok(g.sell('coal') > 0); } finally { Math.random = original; }
+  assert.equal(g.s.store.potion_fuel, 2);
+  assert.ok(g.events.some(e => e.type === 'potiondrop' && e.a === 'fuel'));
+});
+
 test('soba: 4 filiz + 1 kömür = 1 külçə, böyük dt ilə də', () => {
   const g = newGame(0);
   g.s.up.furnace = 1; g.recalc();
@@ -391,8 +545,9 @@ test('xəzinə: 2-4 sandıq və kəşfiyyat bonusları bir dəfə açılır, yad
     const e = g.events.filter(q => q.type === 'chest');
     assert.equal(e.length, 1);
     kinds.add(e[0].a);
-    assert.equal(e[0].d, e[0].a === 'skin' ? 'rare' : e[0].a === 'boost' ? 'uncommon' : 'common');
+    assert.equal(e[0].d, e[0].a === 'skin' || e[0].a === 'potion' ? 'rare' : e[0].a === 'boost' ? 'uncommon' : 'common');
     if (e[0].a === 'money') assert.ok(g.s.money === e[0].b && e[0].b > 20);
+    if (e[0].a === 'potion') assert.ok(DQ.ITEMS[e[0].b].potion && g.s.store[e[0].b] > 0);
     if (e[0].a === 'skin') assert.ok(DQ.SKINS[g.s.skin] && g.s.skins.includes(g.s.skin));
     if (e[0].a === 'boost') { assert.ok(g.s.boost); g.home('rescue'); assert.equal(g.s.boost, false); }
     if (e[0].a === 'survey') assert.ok(g.s.survey > 0);
@@ -402,6 +557,7 @@ test('xəzinə: 2-4 sandıq və kəşfiyyat bonusları bir dəfə açılır, yad
     assert.deepEqual(again.chests, g.world.chests);
     assert.ok(again.chests[0].got);
   }
+  kinds.delete('potion');
   assert.deepEqual([...kinds].sort(), ['boost', 'money', 'shield', 'skin', 'surge', 'survey']);
 });
 
@@ -443,6 +599,13 @@ test('bütün dillərdə eyni açarlar və eyni {0} yerləri var', () => {
   assert.equal(DQ.guessLang(['tr-TR', 'en']), 'tr');
   assert.equal(DQ.guessLang(['ja', 'zz']), 'en');
   assert.equal(DQ.guessLang(undefined), 'en');
+});
+
+test('hər iksirin adı və qısa təsviri bütün dillərdə var', () => {
+  for (const [lang, words] of Object.entries(DQ.STRINGS)) for (const key of Object.keys(DQ.POTIONS)) {
+    assert.ok(words['potion_' + key], `${lang}: potion_${key}`);
+    assert.ok(words['potion_' + key + '_desc'], `${lang}: potion_${key}_desc`);
+  }
 });
 
 test('gün dövrü dolanır, ayarlarda sabitlənən vaxt dəyişmir', () => {

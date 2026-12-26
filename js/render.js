@@ -190,6 +190,7 @@
           // işıq
           const dx = x + 0.5 - px, dy = y + 0.5 - py, d2 = dx * dx + dy * dy;
           let l = seen[n] / 255;
+          if (potionGlow && game.isRareRevealed(n)) l = Math.max(l, 0.8);
           if (l > 0) l *= d2 < R2 ? 0.64 + 0.5 * (1 - d2 / R2) * flick : 0.64;
 
           if (m >= M.ORE) {
@@ -328,8 +329,10 @@
       for (let i = 0; i < 9; i += 2) box(69 + i, 9, 1, 1, '#33231d');
       const ids = Object.keys(s.store).slice(0, 6);
       ids.forEach((id, i) => {
-        const x = 70 + (i % 3) * 2.6, up = 3 + Math.floor(i / 3) * 3, o = ORES[DQ.ITEMS[id].ore];
-        box(x, up, 2, 2, css(o.color)); box(x, up, 2, 1, css(o.hi));
+        const x = 70 + (i % 3) * 2.6, up = 3 + Math.floor(i / 3) * 3, item = DQ.ITEMS[id];
+        const color = item.potion ? DQ.POTIONS[item.potion].color : ORES[item.ore].color;
+        const hi = item.potion ? color.map(v => Math.min(255, v + 70)) : ORES[item.ore].hi;
+        box(x, up, 2, 2, css(color)); box(x, up, 2, 1, css(hi));
       });
       box(58, 6, 4, 6, '#5d4a3a'); box(58, 6, 4, 1, '#8d7358');
 
@@ -407,7 +410,7 @@
       const { ctx, cell, time } = this, w = game.world, s = game.s;
       for (const c of w.chests) {
         if (c.got) continue;
-        const [x, y] = this.toScreen(c.x + 0.5, c.y), seen = w.seen[Math.floor(c.y - 3) * W + c.x] / 255;
+        const [x, y] = this.toScreen(c.x + 0.5, c.y), seen = Math.max(w.seen[Math.floor(c.y - 3) * W + c.x] / 255, s.effects.glow > 0 ? 0.65 : 0);
         if (seen > 0.1) {
           const k = Math.round(cell), r = cell * 13, glow = ctx.createRadialGradient(x, y - 4 * k, 0, x, y - 4 * k, r);
           glow.addColorStop(0, `rgba(255,200,90,${(0.3 * seen).toFixed(2)})`); glow.addColorStop(1, 'rgba(255,200,90,0)');

@@ -214,7 +214,7 @@
     }
 
     // Bir fizika addımı, yalnız [y0, y1] sətirləri (kameranın ətrafı)
-    step(y0, y1) {
+    step(y0, y1, slowFluids = false) {
       const { c, stamp, H, r } = this;
       this.tick = this.tick >= 255 ? 1 : this.tick + 1;
       const t = this.tick;
@@ -238,6 +238,8 @@
             else if (this.loose(i - d) && this.loose(i + W - d)) this.swap(i, i + W - d, t);
             continue;
           }
+
+          if (slowFluids && (t & 1) === 0 && (m === M.WATER || m === M.LAVA)) continue;
 
           if (m === M.LAVA) {
             const n = c[i - 1] === M.WATER ? i - 1 : c[i + 1] === M.WATER ? i + 1

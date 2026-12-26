@@ -70,6 +70,16 @@
   DQ.itemIcon = function (id) {
     const it = DQ.ITEMS[id], o = DQ.ORES[it.ore];
     const src = url('item' + id, 12, 12, g => {
+      if (it.potion) {
+        const c = rgb(DQ.POTIONS[it.potion].color), dark = rgb(DQ.POTIONS[it.potion].color, 0.55);
+        g.fillStyle = '#6b4325'; g.fillRect(4, 1, 4, 2);
+        g.fillStyle = dark; g.fillRect(5, 3, 2, 2);
+        g.fillStyle = '#f4e3c1'; g.fillRect(3, 5, 6, 6);
+        g.fillStyle = c; g.fillRect(4, 7, 4, 3);
+        g.fillStyle = '#ffffff'; g.fillRect(4, 5, 1, 2);
+        g.fillStyle = dark; g.fillRect(2, 7, 1, 3); g.fillRect(9, 7, 1, 3);
+        return;
+      }
       if (it.ingot) {
         g.fillStyle = rgb(o.color, 0.5); g.fillRect(1, 4, 10, 6);
         g.fillStyle = rgb(o.color, 0.95); g.fillRect(2, 5, 8, 4);
