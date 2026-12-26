@@ -237,6 +237,21 @@ test('parıltı iksiri 60 saniyəlik xəzinə və nadir filiz görünüşünü a
   assert.equal(g.isRareRevealed(index), false);
 });
 
+test('ehtiyat iksiri bir ölümü qoruyur, sonra birdəfəlik təsir bitir', () => {
+  const g = newGame(0);
+  g.s.store.potion_reserve = 1;
+  assert.equal(g.drink('potion_reserve'), true);
+  assert.equal(g.s.reserve, true);
+  g.s.cargo = { copper: 10 };
+  g.home('dead');
+  assert.equal(g.s.store.copper, 10);
+  assert.equal(g.s.reserve, false);
+  g.s.cargo = { copper: 5 };
+  g.home('dead');
+  assert.equal(g.s.store.copper, 10);
+  assert.equal(g.s.cargo.copper, undefined);
+});
+
 test('iksirlər sandıqdan və nadir satış bonusu kimi düşür', () => {
   const g = newGame(0), c = g.world.chests[0], original = Math.random;
   Math.random = () => 0;

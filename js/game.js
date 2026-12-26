@@ -372,7 +372,9 @@
     // why: 'rescue' yükün yarısını, 'dead' hamısını itirir
     home(why) {
       const s = this.s;
-      const keep = why === 'rescue' ? 0.5 : why === 'dead' ? 0 : 1;
+      const protectedCargo = why === 'dead' && s.reserve;
+      const keep = why === 'rescue' ? 0.5 : why === 'dead' && !protectedCargo ? 0 : 1;
+      if (protectedCargo) s.reserve = false;
       if (why === 'dead') this.emit('boom', s.px, s.py);
       let lost = 0;
       for (const id in s.cargo) { const k = Math.floor(s.cargo[id] * keep); lost += s.cargo[id] - k; s.cargo[id] = k; }
@@ -429,6 +431,7 @@
         case 'calm': s.effects.calm = 30; break;
         case 'patience': s.order.until += 60; break;
         case 'glow': s.effects.glow = 60; break;
+        case 'reserve': s.reserve = true; break;
         default: return false;
       }
       this.take(id, 1);
