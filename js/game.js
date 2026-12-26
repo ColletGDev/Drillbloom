@@ -73,6 +73,7 @@
       s.play += DT;
       this.syncDaily();
       for (const id of ['survey', 'shield', 'surge']) s[id] = Math.max(0, s[id] - DT);
+      for (const id in s.effects) s.effects[id] = Math.max(0, s.effects[id] - DT);
       let ix = input.x, iy = input.y;
       const mag = Math.min(1, Math.hypot(ix, iy));
       const active = mag > 0.08;
@@ -199,7 +200,7 @@
 
     drillCells(dx, dy, empty) {
       const s = this.s, w = this.world, c = w.c, R = this.st.radius + 1.2;
-      const power = DQ.bite(this.st.power * (s.boost ? DQ.BOOST : 1), w.layer.hard) * (empty ? 0.3 : 1);
+      const power = DQ.bite(this.st.power * (s.boost ? DQ.BOOST : 1) * (s.effects.speed > 0 ? 1.3 : 1), w.layer.hard) * (empty ? 0.3 : 1);
       let broke = 0, touch = 0, hardest = 0, bed = false;
       for (let y = Math.max(0, Math.floor(s.py - R)); y <= Math.min(w.H - 1, s.py + R); y++) {
         for (let x = Math.max(0, Math.floor(s.px - R)); x <= Math.min(W - 1, s.px + R); x++) {
@@ -415,6 +416,7 @@
       switch (item.potion) {
         case 'fuel': s.fuel = this.st.fuel; break;
         case 'hull': s.hull = Math.max(s.hull, this.st.hull * 0.5); break;
+        case 'speed': s.effects.speed = 30; break;
         default: return false;
       }
       this.take(id, 1);

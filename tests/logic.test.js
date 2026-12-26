@@ -140,6 +140,18 @@ test('möhkəmlik iksiri gövdəni yarıya qaytarır, artıq çoxdursa azaltmır
   assert.equal(g.s.store.potion_hull, undefined);
 });
 
+test('sürət iksiri 30 saniyəlik effekti aktivləşdirir və vaxtla bitir', () => {
+  const g = newGame(0);
+  g.s.store.potion_speed = 1;
+  assert.equal(g.drink('potion_speed'), true);
+  assert.equal(g.s.effects.speed, 30);
+  g.update({ x: 0, y: 0 });
+  assert.ok(g.s.effects.speed < 30 && g.s.effects.speed > 29.9);
+  g.s.effects.speed = 0.001;
+  g.update({ x: 0, y: 0 });
+  assert.equal(g.s.effects.speed, 0);
+});
+
 test('iksirlər sandıqdan və nadir satış bonusu kimi düşür', () => {
   const g = newGame(0), c = g.world.chests[0], original = Math.random;
   Math.random = () => 0;
