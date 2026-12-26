@@ -18,6 +18,7 @@
     // baza
     store: [{ a: '#d2664a', b: '#8d4a34', c: '#f7b63c' }, ['.....kk.....', '...kkaakk...', '.kkaaaaaakk.', 'kaaaaaaaaaak', 'kkkkkkkkkkkk', 'kbbbbbbbbbbk', 'kbkkkkkkkkbk', 'kbkccckcckbk', 'kbkcwckcwkbk', 'kbkkkkkkkkbk', 'kbkccckcckbk', 'kkkkkkkkkkkk']],
     shop: [{ a: '#c3ced6', b: '#7d8b97', c: '#b07a48' }, ['.kkkkkkkkk..', 'kwwwaaaabbk.', 'kwaaaaaabbbk', 'kaaaaaabbbk.', '.kkkkcckkk..', '....kcck....', '....kcck....', '....kcck....', '....kcck....', '....kcck....', '....kcck....', '....kkkk....']],
+    map: [{ a: '#e8d3a6', c: '#5fa83a', b: '#8d6a3f' }, ['............', '............', 'kkkkkkkkkkkk', 'kaaaaaaaaaak', 'kaaccaaaaaak', 'kaaccaaaccak', 'kaaaacccaaak', 'kaaaaaaacaak', 'kaaaaaaaaaak', 'kkkkkkkkkkkk', '............', '............']],
     quota: [{ b: '#b59c80', c: '#f7b63c', g: '#5fa83a' }, ['....kkkk....', '.kkkccccckk.', '.kwkkkkkkwk.', '.kwwwwwwwwk.', '.kwgwbbbbwk.', '.kwwwwwwwwk.', '.kwgwbbbbwk.', '.kwwwwwwwwk.', '.kwgwbbbwwk.', '.kwwwwwwwwk.', '.kkkkkkkkkk.', '............']],
     order: [{ a: '#f2c9a0', b: '#2f86dc', c: '#1d5a9a', g: '#5fa83a' }, ['...kkkkk....', '..kooooook..', '.kkkkkkkkkk.', '...kaaaaak..', '...kakakak..', '...kaaaaak..', '..kkkkkkkkk.', '.kbbbbwwwwwk', 'kabbbbwgkkwk', 'kkbbbbwwwwwk', '.kcccckkkkk.', '.kkkkkk.....']],
     chest: [{ a: '#d99a3a', b: '#8d5a30', c: '#ffe27a' }, ['............', '..kkkkkkkk..', '.kaaaaaaaak.', 'kabbbbbbbbak', 'kabbbbbbbbak', 'kkkkkcckkkkk', 'kbbbkcckbbbk', 'kbbbbkkbbbbk', 'kabbbbbbbbak', 'kabbbbbbbbak', 'kkkkkkkkkkkk', '............']],
