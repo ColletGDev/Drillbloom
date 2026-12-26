@@ -414,6 +414,7 @@
     drink(id) {
       const s = this.s, item = ITEMS[id];
       if (!item || !item.potion || !(s.store[id] > 0)) return false;
+      if (item.potion === 'patience' && !s.order) return false;
       switch (item.potion) {
         case 'fuel': s.fuel = this.st.fuel; break;
         case 'hull': s.hull = Math.max(s.hull, this.st.hull * 0.5); break;
@@ -422,6 +423,7 @@
         case 'magnet': s.effects.magnet = 30; break;
         case 'cooling': s.effects.cooling = 45; break;
         case 'calm': s.effects.calm = 30; break;
+        case 'patience': s.order.until += 60; break;
         default: return false;
       }
       this.take(id, 1);

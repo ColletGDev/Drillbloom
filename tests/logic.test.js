@@ -210,6 +210,17 @@ test('sakitlik iksiri 30 saniyə su və lava axın addımlarını azaldır', () 
   assert.equal(g.world.c[i + W], M.WATER);
 });
 
+test('gözləmə iksiri sifarişə 60 saniyə əlavə edir və sifariş olmayanda saxlanır', () => {
+  const g = newGame(0);
+  g.s.store.potion_patience = 1;
+  assert.equal(g.drink('potion_patience'), false);
+  assert.equal(g.s.store.potion_patience, 1);
+  g.s.order = { items: [], pay: 10, until: g.s.play + 5, warned: false };
+  assert.equal(g.drink('potion_patience'), true);
+  assert.equal(g.s.order.until, g.s.play + 65);
+  assert.equal(g.s.store.potion_patience, undefined);
+});
+
 test('iksirlər sandıqdan və nadir satış bonusu kimi düşür', () => {
   const g = newGame(0), c = g.world.chests[0], original = Math.random;
   Math.random = () => 0;
