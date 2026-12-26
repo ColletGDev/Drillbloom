@@ -187,6 +187,22 @@ test('lava gövdəni əridir, yük itir, oyunçu evdə oyanır', () => {
   assert.equal(g.s.hull, g.st.hull);
 });
 
+test('lava yaxınlaşanda xəbərdarlıq səsi üçün bir dəfəlik hadisə yaranır', () => {
+  const g = newGame(1);
+  g.s.px = 100; g.s.py = SURF + 40;
+  const x = 108, y = g.s.py | 0;
+  g.world.c[y * W + x] = M.LAVA;
+  g.scanFluids();
+  g.scanFluids();
+  assert.equal(g.inLava, 0);
+  assert.equal(g.events.filter(e => e.type === 'lavaclose').length, 1);
+  g.world.c[y * W + x] = M.AIR;
+  g.scanFluids();
+  g.world.c[y * W + x] = M.LAVA;
+  g.scanFluids();
+  assert.equal(g.events.filter(e => e.type === 'lavaclose').length, 2);
+});
+
 test('qazıcının görünüşü 5, 10, 15, 20 və 30-cu səviyyədə dəyişir', () => {
   const change = [];
   for (let lv = 1; lv <= 60; lv++) if (DQ.drillTier(lv) !== DQ.drillTier(lv - 1)) change.push(lv);

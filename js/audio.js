@@ -131,6 +131,7 @@
         case 'orderwarning': this.tone(880, 0.16, 'square', 0.09); this.tone(660, 0.2, 'square', 0.09, 0, 0.2); break;
         case 'orderdone': this.run([0, 2, 4, 7, 9], 0.16, 'triangle', 0.12, 0.06); break;
         case 'orderlate': this.tone(300, 0.25, 'triangle', 0.08, 0.6); break;
+        case 'lavaclose': this.tone(520, 0.16, 'square', 0.1, 0.65); this.tone(360, 0.2, 'square', 0.09, 0.65, 0.2); break;
         case 'chest':
           if (e.d === 'rare') { this.hiss(0.45, 1600, 0.35); this.run([0, 4, 7, 11, 14, 19], 0.42, 'triangle', 0.1, 0.08, 0.08, 1); }
           else if (e.d === 'uncommon') { this.hiss(0.3, 1200, 0.25); this.run([0, 3, 7, 10], 0.3, 'square', 0.07, 0.08); }

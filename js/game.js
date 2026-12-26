@@ -40,6 +40,7 @@
       this.dig = 0;         // 0..1 qazma səsi/titrəməsi üçün
       this.digHard = 0;
       this.inWater = 0; this.inLava = 0;
+      this.lavaWarned = false;
       this.fullWarn = 0; this.lowWarn = false; this.bedWarn = 0;
       this.smeltT = 0;
       this.part = 0;        // növbəti filiz parçasına qədər yığılan pay
@@ -118,16 +119,24 @@
     }
 
     scanFluids() {
-      const { px, py } = this.s, R = this.st.radius - 0.8, c = this.world.c, H = this.world.H;
-      let wa = 0, la = 0;
-      for (let y = Math.max(0, Math.floor(py - R)); y <= Math.min(H - 1, py + R); y++) {
-        for (let x = Math.floor(px - R); x <= px + R; x++) {
+      const { px, py } = this.s, R = this.st.radius - 0.8, warningR = R + 6, c = this.world.c, H = this.world.H;
+      const x0 = Math.floor(px - R), x1 = px + R, y0 = Math.max(0, Math.floor(py - R)), y1 = Math.min(H - 1, py + R);
+      let wa = 0, la = 0, nearby = false;
+      for (let y = Math.max(0, Math.floor(py - warningR)); y <= Math.min(H - 1, py + warningR); y++) {
+        for (let x = Math.max(0, Math.floor(px - warningR)); x <= Math.min(W - 1, px + warningR); x++) {
           const m = c[y * W + x];
-          if (m === M.WATER) wa++; else if (m === M.LAVA) la++;
+          if (m === M.WATER && x >= x0 && x <= x1 && y >= y0 && y <= y1) wa++;
+          else if (m === M.LAVA) {
+            if (x >= x0 && x <= x1 && y >= y0 && y <= y1) la++;
+            const dx = x + 0.5 - px, dy = y + 0.5 - py;
+            if (dx * dx + dy * dy <= warningR * warningR) nearby = true;
+          }
         }
       }
       this.inWater = wa > 8 ? wa : 0;
       this.inLava = la;
+      if (nearby && !this.lavaWarned) { this.emit('lavaclose'); this.lavaWarned = true; }
+      else if (!nearby) this.lavaWarned = false;
     }
 
     drillCells(dx, dy, empty) {
