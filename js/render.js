@@ -176,7 +176,7 @@
       for (let j = 0; j < rows; j++) {
         const y = oy + j;
         let o = j * cols;
-        if (y >= H) { for (let i = 0; i < cols; i++) buf[o++] = 0xff0a0808; continue; }
+        if (y >= H) { for (let i = 0; i < cols; i++) buf[o++] = 0xff1a110c; continue; }
         const row = y * W;
         const gy = (y - gy0 * 4) / 4, gj = gy | 0, gf = gy - gj;
         const deep = Math.max(0, Math.min(1, (y - SURF) / 12)); // günün işığı torpağın üstünə düşür, dərinə yox
