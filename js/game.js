@@ -386,7 +386,8 @@
     }
 
     // --- soba: 4 filiz + 1 kömür = 1 külçə. Atılan filiz anbardan çıxır, satılmır ---
-    batches(id) { return Math.min(Math.floor(this.spare(id) / DQ.ORES_PER_INGOT), this.spare('coal')); }
+    // Sifariş burada mane olmur: filizi sobaya, yoxsa müştəriyə verməyi oyunçu özü seçir
+    batches(id) { const st = this.s.store; return Math.min(Math.floor((st[id] || 0) / DQ.ORES_PER_INGOT), st.coal || 0); }
     load(id, n = Infinity) {
       if (!this.st.smelt || !ORES[ITEMS[id].ore].smelt) return 0;
       n = Math.min(n, this.batches(id));

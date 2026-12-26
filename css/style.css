@@ -146,6 +146,7 @@ h3 { margin: 20px 0 2px; font-size: 16px; font-weight: 700; }
 .forge .tag { top: 6px; right: 6px; line-height: 22px; gap: 5px; }
 .forge .tag .px { width: 18px; height: 18px; }
 .state { padding: 8px 0 6px; }
+.state .why { color: #ffb08f; }
 .feed { display: flex; gap: 6px; flex-wrap: wrap; }
 .feed button { flex: 1 1 96px; max-width: 50%; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--line); clip-path: var(--cut-s); font-size: 16px; font-variant-numeric: tabular-nums; touch-action: pan-y; }
 .feed button:active:not(:disabled) { background: #6b4a2c; transform: translateY(2px); }

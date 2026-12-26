@@ -191,6 +191,7 @@
         let v;
         if (k === 'n') v = '×' + DQ.fmt(n);
         else if (k === 'gain') v = DQ.money(n * g.price(id).each);
+        else if (k === 'ore') v = n < DQ.ORES_PER_INGOT ? n + '/' + DQ.ORES_PER_INGOT : '×' + DQ.fmt(n);
         else if (k === 'fire') v = DQ.fmt((g.s.fire[id] || 0) * DQ.ORES_PER_INGOT);
         else if (k === 'market') v = String(Math.ceil(g.marketLeft));
         else if (k === 'all') v = DQ.money(g.sellable());
@@ -203,9 +204,13 @@
     smeltState() {
       const g = this.app.game;
       if (g.smeltTarget()) return t('on') + ' · ' + clock(g.smeltLeft);
-      if (!ORES.some(o => o.smelt && g.spare(o.id) >= DQ.ORES_PER_INGOT)) return t('smeltIdle');
-      return t(g.spare('coal') ? 'feed' : 'smeltCoal');
+      // nə çatmır: ən çox olan filiz 4-dən azdırsa o, yoxsa kömür
+      const st = g.s.store, n = o => st[o.id] || 0, best = this.metals().reduce((a, o) => n(o) > n(a) ? o : a);
+      if (n(best) < DQ.ORES_PER_INGOT) return t('need', DQ.itemName(best.id), DQ.ORES_PER_INGOT, n(best));
+      return st.coal ? t('feed') : t('need', DQ.itemName('coal'), 1, 0);
     }
+    // Sobaya atılan filizlər: anbarda olanlar və bu qatda tapılanlar
+    metals() { const g = this.app.game; return ORES.filter(o => o.smelt && (g.s.store[o.id] || g.world.layer.ores.some(q => q[0] === o.id))); }
     // Sobanın yanında hansı külçə qalaqlanır: əriyənin özü, yoxsa ən bahalısı
     ready() {
       const g = this.app.game, st = g.s.store, now = g.smeltTarget();
@@ -374,11 +379,11 @@
       const scene = `<div class="scene forge"><canvas id="pic"></canvas>${s.up.furnace && out ? `<span class="tag">${itemIcon(out)}<b data-live="n:${out}"></b></span>` : ''}</div>`;
       const recipe = `<div class="recipe">${itemIcon(now)}<b>4</b><i>+</i>${itemIcon('coal')}<b>1</b><i>→</i>${itemIcon(now + '_i')}<b class="up">×${DQ.INGOT_BONUS}</b></div>`;
       if (!s.up.furnace) return `<div class="shop"><div>${scene}</div><div>${recipe}${this.upgradeBox('furnace')}<p class="note">${t('smeltInfo')}</p></div></div>`;
-      const ores = ORES.filter(o => o.smelt && s.store[o.id]), inside = Object.keys(s.fire);
+      const ores = this.metals(), can = ores.some(o => g.batches(o.id)), inside = Object.keys(s.fire);
       return `<div class="shop"><div>${scene}
-        <div class="split state"><span data-live="state"></span><span class="tick">${itemIcon('coal')}<b data-live="n:coal"></b></span></div>
-        ${ores.length ? `<div class="feed">${ores.map(o => `<button data-act="throw" data-id="${o.id}" aria-label="${DQ.itemName(o.id)}" ${g.batches(o.id) ? '' : 'disabled'}>${itemIcon(o.id)}<b data-live="n:${o.id}"></b>${g.ordered(o.id) ? icon('order') : ''}</button>`).join('')}</div>
-          <button class="wide" data-act="throwall" ${ores.some(o => g.batches(o.id)) ? '' : 'disabled'}>${t('throwAll')}</button>` : ''}
+        <div class="split state"><span data-live="state"${can || inside.length ? '' : ' class="why"'}></span><span class="tick">${itemIcon('coal')}<b data-live="n:coal"></b></span></div>
+        <div class="feed">${ores.map(o => `<button data-act="throw" data-id="${o.id}" aria-label="${DQ.itemName(o.id)}" ${g.batches(o.id) ? '' : 'disabled'}>${itemIcon(o.id)}<b data-live="ore:${o.id}"></b>${g.ordered(o.id) ? icon('order') : ''}</button>`).join('')}</div>
+        <button class="wide" data-act="throwall" ${can ? '' : 'disabled'}>${t('throwAll')}</button>
         ${inside.length ? `<div class="inside"><span>${t('inside')}</span>${inside.map(id => `<button data-act="unload" data-id="${id}" title="${t('takeBack')}" aria-label="${t('takeBack')}: ${DQ.itemName(id)}">${itemIcon(id)}<b data-live="fire:${id}"></b><i>${inside.length > 2 ? '×' : t('takeBack')}</i></button>`).join('')}</div>` : ''}</div>
         <div>${recipe}${this.upgradeBox('furnace')}<p class="note">${t('feedHint')} ${t('smeltInfo')}</p></div></div>`;
     }

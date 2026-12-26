@@ -7,10 +7,9 @@
   DQ.LANGS = Object.keys(T);
   // Brauzerin dili oyunda varsa onu, yoxsa ingiliscəni seç
   DQ.guessLang = list => (list || []).map(l => String(l).slice(0, 2).toLowerCase()).find(l => T[l]) || 'en';
-  DQ.t = function (key, a) {
+  DQ.t = function (key, ...args) {
     const s = T[DQ.lang][key];
-    if (s === undefined) return key;
-    return a === undefined ? s : s.replace('{0}', a);
+    return s === undefined ? key : args.reduce((r, v, i) => r.replace('{' + i + '}', () => v), s);
   };
   DQ.itemName = function (id) {
     const it = DQ.ITEMS[id], n = DQ.t(DQ.ORES[it.ore].id + '_');

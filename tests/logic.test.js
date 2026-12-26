@@ -229,15 +229,18 @@ test('sifariş: gəlir, "hamısını sat" ona toxunmur, ödənir və ya vaxtı k
   assert.ok(g.events.some(e => e.type === 'orderlate'));
 });
 
-test('soba sifarişin filizini əritmir', () => {
-  const g = newGame(0);
-  g.s.up.furnace = 1; g.recalc();
-  g.s.order = { items: [['copper', 10]], pay: 1, until: 1e9 };
-  g.s.store = { copper: 13, coal: 9 };
-  assert.equal(g.load('copper'), 0);
-  g.s.store.copper = 14;
-  assert.equal(g.load('copper'), 1);
-  assert.equal(g.s.store.copper, 10);
+test('sifariş sobanı bağlamır: filizi hara verəcəyini oyunçu seçir', () => {
+  const g = newGame(1);
+  g.s.up.furnace = 7; g.recalc();
+  g.s.order = { items: [['copper', 476], ['coal', 200]], pay: 1, until: 1e9 };
+  g.s.store = { coal: 93, copper: 32, copper_i: 17 };
+  assert.equal(g.batches('copper'), 8);
+  assert.equal(g.load('copper', 3), 3);
+  assert.equal(g.furnace(60), 3);
+  assert.equal(g.s.store.copper_i, 20);
+  g.sellAll(); // satış isə sifarişin filizinə yenə toxunmur
+  assert.equal(g.s.store.copper, 20); assert.equal(g.s.store.coal, 90);
+  assert.deepEqual(g.loadAll(), { copper: 5 });
 });
 
 test('xəzinə: hər şaxtada 2-3 sandıq var, bir dəfə açılır, yaddaşda qalır', () => {
