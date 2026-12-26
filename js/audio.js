@@ -119,16 +119,24 @@
             break;
           }
           this.run([0, 2, 4, 7], 0.22, 'square', 0.07, 0.07); break;
+        case 'unlock': this.hiss(0.35, 1900, 0.3); this.run([0, 4, 7, 11, 14], 0.3, 'triangle', 0.11, 0.08, 0.05, 1); break;
         case 'sold': this.run([0, 2, 4, 7, 9], 0.12, 'triangle', 0.12, 0.045); break;
         case 'bought': this.tone(220, 0.16, 'sawtooth', 0.07, 2.6); this.run([7], 0.2, 'triangle', 0.1, 0, 0.1); break;
         case 'quota': case 'won': this.run([0, 2, 4, 7, 9, 11], 0.4, 'triangle', 0.12, 0.1, 0, 0); break;
+        case 'prestige': this.run([0, 4, 7, 11, 14, 19], 0.36, 'triangle', 0.13, 0.09, 0, 1); break;
         case 'promo': this.run([0, 2, 4, 7, 9, 11, 14], 0.3, 'square', 0.06, 0.07); break;
         case 'rocket': this.tone(500, 0.5, 'sine', 0.05, 3.2); break;
         case 'firework': this.hiss(0.8, 420, 0.4); this.tone(110, 0.35, 'triangle', 0.2, 0.4); this.hiss(0.5, 5200, 0.06); break;
         case 'order': this.run([4, 7], 0.2, 'triangle', 0.1, 0.14); break;
+        case 'orderwarning': this.tone(880, 0.16, 'square', 0.09); this.tone(660, 0.2, 'square', 0.09, 0, 0.2); break;
         case 'orderdone': this.run([0, 2, 4, 7, 9], 0.16, 'triangle', 0.12, 0.06); break;
         case 'orderlate': this.tone(300, 0.25, 'triangle', 0.08, 0.6); break;
-        case 'chest': this.hiss(0.25, 900, 0.2); this.run([0, 2, 4, 6, 8, 11], 0.35, 'square', 0.05, 0.07, 0.1); break;
+        case 'lavaclose': this.tone(520, 0.16, 'square', 0.1, 0.65); this.tone(360, 0.2, 'square', 0.09, 0.65, 0.2); break;
+        case 'chest':
+          if (e.d === 'rare') { this.hiss(0.45, 1600, 0.35); this.run([0, 4, 7, 11, 14, 19], 0.42, 'triangle', 0.1, 0.08, 0.08, 1); }
+          else if (e.d === 'uncommon') { this.hiss(0.3, 1200, 0.25); this.run([0, 3, 7, 10], 0.3, 'square', 0.07, 0.08); }
+          else { this.hiss(0.25, 900, 0.2); this.run([0, 2, 4, 6, 8, 11], 0.35, 'square', 0.05, 0.07, 0.1); }
+          break;
         case 'throw': this.tone(150 + Math.random() * 60, 0.09, 'triangle', 0.12, 0.5, 0.2); this.hiss(0.25, 900, 0.06); break;
         case 'ingot': this.tone(this.score.hz(4 + Math.floor(Math.random() * 3), 2), 0.18, 'sine', 0.06); break;
         case 'lift': this.tone(90, 0.85, 'sawtooth', 0.05, 1.5); this.hiss(0.8, 500, 0.08); break;

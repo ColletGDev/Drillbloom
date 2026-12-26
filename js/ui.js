@@ -146,7 +146,8 @@
       this.set('cargobar', ratio(g.cargoCount / st.cargo), width);
       this.set('cargotxt', g.cargoCount + '/' + st.cargo, text);
       const low = !g.docked && s.fuel < st.fuel * 0.3;
-      this.set('vignette', s.hull < st.hull * 0.5 && g.inLava ? 'burn' : low ? 'low' : '', (e, v) => { e.className = v; });
+      const orderUrgent = !g.docked && s.order && s.order.until - s.play <= 30 && s.order.until > s.play;
+      this.set('vignette', s.hull < st.hull * 0.5 && g.inLava ? 'burn' : low ? 'low' : orderUrgent ? 'urgent' : '', (e, v) => { e.className = v; });
       this.set('fuelrow', low, (e, v) => e.classList.toggle('warn', v));
       this.set('cargorow', g.cargoCount >= st.cargo, (e, v) => e.classList.toggle('warn', v));
       this.set('rescue', g.docked, (e, v) => { e.hidden = v; });
@@ -154,7 +155,10 @@
       this.set('base', g.docked, (e, v) => { e.classList.toggle('show', v); if (!v) this.open(null); else this.dock(); });
 
       const o = g.docked ? null : s.order; // qazanda sifariş göstəricilərin altındadır
-      this.set('want', o ? this.wants(o, true) + `<em class="${o.until - s.play < 30 ? 'late' : ''}">${clock(o.until - s.play)}</em>` : '', (e, v) => { e.innerHTML = v; e.hidden = !v; });
+      this.set('want', o ? this.wants(o, true) + `<em class="${o.until - s.play < 30 ? 'late' : ''}">${clock(o.until - s.play)}</em>` : '', (e, v) => { e.innerHTML = v; e.hidden = !v; e.classList.toggle('urgent', !!orderUrgent); });
+      const daily = s.daily;
+      const dailyText = `${t('daily')}: ${t('daily_' + daily.id)} · ${daily.complete ? t('dailyDone') : daily.progress + '/' + daily.goal} · ${t('daily_streak', daily.streak)}`;
+      this.set('daily', dailyText, (e, v) => { e.textContent = v; });
 
       const tut = s.tut < 5 ? 'tut' + s.tut : '';
       this.set('hint', tut + DQ.lang, e => { e.textContent = tut ? t(tut) : ''; e.hidden = !tut; });
@@ -305,7 +309,7 @@
         engine: x => (x.speed / DQ.CPM).toFixed(1), size: x => (x.radius * 2 / DQ.CPM).toFixed(1), magnet: x => (x.magnet / DQ.CPM).toFixed(1),
         light: x => (x.light / DQ.CPM).toFixed(1), armor: x => x.hull, furnace: x => Math.round(x.smelt * 60),
       }[id];
-      const next = full ? '' : `<i>→</i><strong>${f(DQ.stats(Object.assign({}, g.s.up, { [id]: lv + 1 }), g.s.lv))}</strong>`;
+      const next = full ? '' : `<i>→</i><strong>${f(DQ.stats(Object.assign({}, g.s.up, { [id]: lv + 1 }), g.s.lv, g.s.prestige))}</strong>`;
       return `<div class="pick">${icon(id)}<div class="grow"><b>${t('up_' + id)}</b><small>${t('up_' + id + '_d')}</small></div><div class="fx n">${f(g.st)}${next}</div></div>
         <button class="wide buy" data-act="buy" data-id="${id}" ${full || !g.canBuy(id) ? 'disabled' : ''}>${full ? t('max')
           : `<span>${t(id === 'furnace' && !lv ? 'build' : 'upgrade')}</span><b class="n">${DQ.money(DQ.upgradeCost(id, lv))}</b>`}</button>`;
@@ -490,10 +494,11 @@
       while (box.children.length > 3) box.firstChild.remove();
       setTimeout(() => d.remove(), 3200);
     }
-    banner(a, b) {
+    banner(a, b, kind) {
       const e = $('banner');
       e.innerHTML = '<small></small><b></b>';
       e.firstChild.textContent = a; e.lastChild.textContent = b;
+      e.classList.toggle('story', kind === 'story');
       e.classList.remove('play'); void e.offsetWidth; e.classList.add('play');
     }
 
@@ -506,16 +511,19 @@
       else if (e.type === 'sold') this.toast(t('e_sold', DQ.money(e.a)), 'good');
       else if (e.type === 'delivered') this.toast(t('e_delivered', e.a));
       else if (e.type === 'quota') this.toast(t('e_quota'), 'good');
+      else if (e.type === 'daily') this.toast(t('e_daily', DQ.money(e.a)), 'good');
       else if (e.type === 'won') this.toast(t('e_won'), 'good');
+      else if (e.type === 'prestige') this.toast(t('e_prestige', e.a), 'good');
       else if (e.type === 'home' && e.a === 'dead') this.toast(t('e_dead'), 'warn');
       else if (e.type === 'home' && e.a === 'rescue') this.toast(t('e_rescue', e.b), 'warn');
-      else if (e.type === 'level' && DQ.drillTier(e.a) > DQ.drillTier(e.a - 1)) this.banner(t('e_evolve', e.a), t('tier' + DQ.drillTier(e.a)));
+      else if (e.type === 'level' && DQ.drillTier(e.a) > DQ.drillTier(e.a - 1) && ![10, 20, 30].includes(e.a)) this.banner(t('e_evolve', e.a), t('tier' + DQ.drillTier(e.a)));
+      else if (e.type === 'unlock') this.banner(t('e_unlock', e.a), t('tier' + DQ.drillTier(e.a)));
       else if (e.type === 'order') this.toast(t('e_order'));
       else if (e.type === 'orderdone') this.toast(t('e_orderdone', DQ.money(e.a)), 'good');
       else if (e.type === 'orderlate') this.toast(t('e_orderlate'), 'warn');
       else if (e.type === 'chest') this.banner(t('chest'), e.a === 'money' ? '+' + DQ.money(e.b) : t('c_' + e.a, e.b));
       else if (e.type === 'promo') { this.banner('+$' + e.a, e.b); this.app.save(); }
-      else if (e.type === 'layer') this.banner(t('layerN', e.a + 1), DQ.layerName(e.a));
+      else if (e.type === 'layer') this.banner(t('layerN', e.a + 1), t('story_' + DQ.getLayer(e.a).key), 'story');
       else if (e.type === 'smelted' && this.tab === 'furnace' && this.ping <= 0) {
         this.ping = 0.25;
         this.bits.push({ k: 'ingot', id: e.b, t: 0 });
