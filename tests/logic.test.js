@@ -165,6 +165,19 @@ test('yük iksiri tutumu 5 artırır və 60 saniyəlik effekti saxlayır', () =>
   assert.equal(g.cargoCount, 6);
 });
 
+test('maqnit iksiri uzaqdakı filizi 30 saniyə qazıcıya çəkir', () => {
+  const g = newGame(0);
+  g.s.store.potion_magnet = 1;
+  g.st.magnet = 1;
+  assert.equal(g.drink('potion_magnet'), true);
+  assert.equal(g.s.effects.magnet, 30);
+  const ore = { age: 1, x: g.s.px + 15, y: g.s.py, vx: 0, vy: 0, ore: 0, rest: false };
+  const start = ore.x;
+  g.bits.push(ore);
+  g.updateBits();
+  assert.ok(ore.x < start);
+});
+
 test('iksirlər sandıqdan və nadir satış bonusu kimi düşür', () => {
   const g = newGame(0), c = g.world.chests[0], original = Math.random;
   Math.random = () => 0;

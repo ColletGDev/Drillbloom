@@ -303,15 +303,16 @@
     updateBits() {
       const s = this.s, w = this.world, st = this.st, R = st.radius + 0.8;
       const cap = st.cargo + (s.effects.cargo > 0 ? 5 : 0);
+      const magnet = st.magnet + (s.effects.magnet > 0 ? 18 : 0);
       let count = this.cargoCount, got = 0, gotOre = -1;
       const bits = this.bits;
       for (let k = bits.length - 1; k >= 0; k--) {
         const b = bits[k];
         b.age += DT;
         const dx = s.px - b.x, dy = s.py - b.y, d = Math.hypot(dx, dy);
-        if (d < st.magnet && count < cap && b.age > 0.12) {
+        if (d < magnet && count < cap && b.age > 0.12) {
           b.rest = false;
-          const pull = 34 + Math.hypot(this.vx, this.vy) + (1 - d / st.magnet) * 26;
+          const pull = 34 + Math.hypot(this.vx, this.vy) + (1 - d / magnet) * 26;
           const q = Math.min(1, DT * 7);
           b.vx += (dx / (d || 1) * pull - b.vx) * q;
           b.vy += (dy / (d || 1) * pull - b.vy) * q;
@@ -418,6 +419,7 @@
         case 'hull': s.hull = Math.max(s.hull, this.st.hull * 0.5); break;
         case 'speed': s.effects.speed = 30; break;
         case 'cargo': s.effects.cargo = 60; break;
+        case 'magnet': s.effects.magnet = 30; break;
         default: return false;
       }
       this.take(id, 1);
