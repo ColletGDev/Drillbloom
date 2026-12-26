@@ -221,6 +221,22 @@ test('gözləmə iksiri sifarişə 60 saniyə əlavə edir və sifariş olmayand
   assert.equal(g.s.store.potion_patience, undefined);
 });
 
+test('parıltı iksiri 60 saniyəlik xəzinə və nadir filiz görünüşünü aktivləşdirir', () => {
+  const g = newGame(0);
+  g.s.store.potion_glow = 1;
+  assert.equal(g.drink('potion_glow'), true);
+  assert.equal(g.s.effects.glow, 60);
+  const index = 100 * W + 100;
+  g.world.c[index] = M.ORE + DQ.ORE_INDEX.amber;
+  g.world.seen[index] = 0;
+  assert.equal(g.isRareRevealed(index), true);
+  g.world.c[index] = M.ORE + DQ.ORE_INDEX.copper;
+  assert.equal(g.isRareRevealed(index), false);
+  g.s.effects.glow = 0;
+  g.world.c[index] = M.ORE + DQ.ORE_INDEX.amber;
+  assert.equal(g.isRareRevealed(index), false);
+});
+
 test('iksirlər sandıqdan və nadir satış bonusu kimi düşür', () => {
   const g = newGame(0), c = g.world.chests[0], original = Math.random;
   Math.random = () => 0;

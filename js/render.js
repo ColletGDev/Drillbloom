@@ -190,6 +190,7 @@
           // işıq
           const dx = x + 0.5 - px, dy = y + 0.5 - py, d2 = dx * dx + dy * dy;
           let l = seen[n] / 255;
+          if (potionGlow && game.isRareRevealed(n)) l = Math.max(l, 0.8);
           if (l > 0) l *= d2 < R2 ? 0.64 + 0.5 * (1 - d2 / R2) * flick : 0.64;
 
           if (m >= M.ORE) {
@@ -409,7 +410,7 @@
       const { ctx, cell, time } = this, w = game.world, s = game.s;
       for (const c of w.chests) {
         if (c.got) continue;
-        const [x, y] = this.toScreen(c.x + 0.5, c.y), seen = w.seen[Math.floor(c.y - 3) * W + c.x] / 255;
+        const [x, y] = this.toScreen(c.x + 0.5, c.y), seen = Math.max(w.seen[Math.floor(c.y - 3) * W + c.x] / 255, s.effects.glow > 0 ? 0.65 : 0);
         if (seen > 0.1) {
           const k = Math.round(cell), r = cell * 13, glow = ctx.createRadialGradient(x, y - 4 * k, 0, x, y - 4 * k, r);
           glow.addColorStop(0, `rgba(255,200,90,${(0.3 * seen).toFixed(2)})`); glow.addColorStop(1, 'rgba(255,200,90,0)');

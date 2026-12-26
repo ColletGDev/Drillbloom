@@ -66,6 +66,10 @@
 
     get depth() { return Math.max(0, (this.s.py + this.st.radius - SURF) / CPM); }
     get cargoCount() { let n = 0; for (const k in this.s.cargo) n += this.s.cargo[k]; return n; }
+    isRareRevealed(index) {
+      const m = this.world.c[index];
+      return this.s.effects.glow > 0 && m >= M.ORE && m < M.ORE + ORES.length && ORES[m - M.ORE].glow === true;
+    }
 
     // input: { x, y } uzunluğu 0..1
     update(input) {
@@ -424,6 +428,7 @@
         case 'cooling': s.effects.cooling = 45; break;
         case 'calm': s.effects.calm = 30; break;
         case 'patience': s.order.until += 60; break;
+        case 'glow': s.effects.glow = 60; break;
         default: return false;
       }
       this.take(id, 1);

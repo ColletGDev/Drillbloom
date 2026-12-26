@@ -58,6 +58,7 @@
     cooling: { value: 1, color: [82, 214, 231] },
     calm: { value: 1, color: [126, 201, 145] },
     patience: { value: 1, color: [242, 170, 102] },
+    glow: { value: 1, color: [255, 220, 92] },
   };
   Object.entries(DQ.POTIONS).forEach(([key, potion], i) => {
     const id = 'potion_' + key;
