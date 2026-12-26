@@ -302,7 +302,7 @@
 
     updateBits() {
       const s = this.s, w = this.world, st = this.st, R = st.radius + 0.8;
-      const cap = st.cargo;
+      const cap = st.cargo + (s.effects.cargo > 0 ? 5 : 0);
       let count = this.cargoCount, got = 0, gotOre = -1;
       const bits = this.bits;
       for (let k = bits.length - 1; k >= 0; k--) {
@@ -417,6 +417,7 @@
         case 'fuel': s.fuel = this.st.fuel; break;
         case 'hull': s.hull = Math.max(s.hull, this.st.hull * 0.5); break;
         case 'speed': s.effects.speed = 30; break;
+        case 'cargo': s.effects.cargo = 60; break;
         default: return false;
       }
       this.take(id, 1);

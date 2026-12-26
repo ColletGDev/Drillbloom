@@ -152,6 +152,19 @@ test('sürət iksiri 30 saniyəlik effekti aktivləşdirir və vaxtla bitir', ()
   assert.equal(g.s.effects.speed, 0);
 });
 
+test('yük iksiri tutumu 5 artırır və 60 saniyəlik effekti saxlayır', () => {
+  const g = newGame(0);
+  g.s.store.potion_cargo = 1;
+  g.st.cargo = 1;
+  assert.equal(g.drink('potion_cargo'), true);
+  assert.equal(g.s.effects.cargo, 60);
+  g.bits = Array.from({ length: 6 }, () => ({
+    age: 1, x: g.s.px, y: g.s.py, vx: 0, vy: 0, ore: 0, rest: false,
+  }));
+  g.updateBits();
+  assert.equal(g.cargoCount, 6);
+});
+
 test('iksirlər sandıqdan və nadir satış bonusu kimi düşür', () => {
   const g = newGame(0), c = g.world.chests[0], original = Math.random;
   Math.random = () => 0;
