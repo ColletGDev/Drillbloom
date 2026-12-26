@@ -24,6 +24,8 @@
       document.querySelectorAll('[data-i]').forEach(e => { e.innerHTML = icon(e.dataset.i); });
       $('gear').innerHTML = icon('gear');
       $('gear').onclick = () => app.settings(true);
+      $('mapbtn').innerHTML = icon('map');
+      $('mapbtn').onclick = () => this.open(this.tab === 'quota' ? null : 'quota');
       $('rescue').onclick = () => this.confirm('rescue', 'rescueAsk', 'rescue', () => app.game.home('rescue'));
       $('dock').onclick = $('sheet').onclick = e => {
         const b = e.target.closest('[data-act]');
@@ -148,6 +150,7 @@
       this.set('fuelrow', low, (e, v) => e.classList.toggle('warn', v));
       this.set('cargorow', g.cargoCount >= st.cargo, (e, v) => e.classList.toggle('warn', v));
       this.set('rescue', g.docked, (e, v) => { e.hidden = v; });
+      this.set('mapbtn', g.docked, (e, v) => { e.hidden = !v; }); // xəritə yalnız bazada açılır
       this.set('base', g.docked, (e, v) => { e.classList.toggle('show', v); if (!v) this.open(null); else this.dock(); });
 
       const o = g.docked ? null : s.order; // qazanda sifariş göstəricilərin altındadır

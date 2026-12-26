@@ -64,7 +64,8 @@ em, i { font-style: normal; }
 #money { font-size: 30px; color: #ffe29a; text-shadow: 0 3px 0 rgba(0, 0, 0, .65); pointer-events: none; }
 #money.pop { animation: pop .25s; }
 @keyframes pop { 40% { transform: scale(1.14); } }
-#gear { width: 44px; height: 44px; display: grid; place-items: center; background: rgba(38, 26, 22, .85); clip-path: var(--cut-s); }
+#gear, #mapbtn { width: 44px; height: 44px; display: grid; place-items: center; background: rgba(38, 26, 22, .85); clip-path: var(--cut-s); }
+.col { display: flex; flex-direction: column; gap: 8px; }
 
 #toasts { position: fixed; top: calc(182px + var(--top)); left: 50%; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; pointer-events: none; width: min(92vw, 460px); z-index: 4; }
 .toast { background: rgba(27, 18, 15, .93); padding: 8px 16px; clip-path: var(--cut-s); animation: toast 3.2s forwards; text-align: center; }
