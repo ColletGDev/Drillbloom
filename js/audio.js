@@ -144,6 +144,11 @@
           else this.run([0, 3, 5, 7], 0.22, 'sine', 0.07, 0.08);
           break;
         case 'throw': this.tone(150 + Math.random() * 60, 0.09, 'triangle', 0.12, 0.5, 0.2); this.hiss(0.25, 900, 0.06); break;
+        case 'blast': this.hiss(0.75, 120, 0.3); this.tone(72, 0.32, 'sawtooth', 0.16, 0.35); break;
+        case 'pipe': this.hiss(0.35, 620, 0.18); break;
+        case 'monsterwake': this.tone(58, 0.7, 'sawtooth', 0.12, 0.45); this.hiss(0.6, 260, 0.3); break;
+        case 'monsterlava': this.hiss(0.5, 1800, 0.2); break;
+        case 'machine': this.tone(180, 0.14, 'square', 0.04, 1.8); break;
         case 'ingot': this.tone(this.score.hz(4 + Math.floor(Math.random() * 3), 2), 0.18, 'sine', 0.06); break;
         case 'lift': this.tone(90, 0.85, 'sawtooth', 0.05, 1.5); this.hiss(0.8, 500, 0.08); break;
         case 'delivered': this.tone(520, 0.12, 'triangle', 0.1, 1.4); break;

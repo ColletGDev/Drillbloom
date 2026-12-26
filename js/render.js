@@ -136,6 +136,8 @@
       ctx.drawImage(this.low, 0, 0, cols, rows, ox * cell - left + this.sx, oy * cell - top + this.sy, cols * cell, rows * cell);
 
       this.drawChests(game);
+      this.drawMachines(game);
+      this.drawMonster(game);
       this.drawBits(game);
       this.drill(game, dt);
       this.drawRockets(dt);
@@ -419,6 +421,7 @@
           ctx.drawImage(CHEST, Math.round(x - 5.5 * k), Math.round(y - 8 * k), 11 * k, 8 * k);
           ctx.globalAlpha = 1;
         }
+
         const blink = Math.sin(time * 2.2 + c.x), far = Math.hypot(c.x - s.px, c.y - s.py);
         if (blink <= 0 || far > 75) continue;
         const z = Math.round(blink * 2) * cell, q = cell / 2, cx = x + 3 * cell, cy = y - 7 * cell;
@@ -426,6 +429,26 @@
         ctx.fillRect(cx - z - q, cy - q, z * 2 + cell, cell); ctx.fillRect(cx - q, cy - z - q, cell, z * 2 + cell);
         ctx.globalAlpha = 1;
       }
+    }
+
+    drawMachines(game) {
+      const { ctx, cell } = this;
+      for (const m of game.s.machines) {
+        if (m.layer !== game.s.layer) continue;
+        const [x, y] = this.toScreen(m.x + 0.5, m.y + 0.5), z = Math.max(2, cell);
+        ctx.fillStyle = m.type === 'drill' ? '#e58a42' : '#69c5bc';
+        ctx.fillRect(x - z * 0.45, y - z * 0.45, z * 0.9, z * 0.9);
+        ctx.fillStyle = '#211713'; ctx.fillRect(x - z * 0.16, y - z * 0.16, z * 0.32, z * 0.32);
+      }
+    }
+
+    drawMonster(game) {
+      const m = game.s.monster;
+      if (!m || m.layer !== game.s.layer) return;
+      const { ctx, cell } = this, [x, y] = this.toScreen(m.x, m.y), z = Math.max(4, cell * 2.4);
+      ctx.fillStyle = '#7e344f'; ctx.fillRect(x - z, y - z * 0.6, z * 2, z * 1.2);
+      ctx.fillStyle = '#ffdb71'; ctx.fillRect(x - z * 0.5, y - z * 0.15, z * 0.24, z * 0.22);
+      ctx.fillRect(x + z * 0.26, y - z * 0.15, z * 0.24, z * 0.22);
     }
 
     drawBits(game) {
@@ -559,6 +582,9 @@
       else if (e.type === 'level' && DQ.drillTier(e.a) > DQ.drillTier(e.a - 1)) this.evolve(game, DQ.drillTier(e.a - 1));
       else if (e.type === 'level') { this.text(game.s.px, game.s.py - 9, DQ.t('e_level', e.a), '#ffd25a', true); this.burst(game.s.px, game.s.py, 26, '#ffd25a', 45, 0.9, 0.7, 0); }
       else if (e.type === 'unlock') { this.burst(game.s.px, game.s.py, 72, '#d68cff', 68, 1.4, 1.2, 0); this.shake = Math.max(this.shake, 2.4); }
+      else if (e.type === 'blast') { this.burst(e.a, e.b, 40, '#ffb34e', 42, 1.2, 0.8, 24); this.shake = Math.max(this.shake, 2.2); }
+      else if (e.type === 'monsterwake') this.shake = Math.max(this.shake, 1.2);
+      else if (e.type === 'monsterlava') this.burst(e.a, e.b, 28, '#e58a42', 30, 0.9, 0.6, 18);
     }
 
     drawFx(dt) {

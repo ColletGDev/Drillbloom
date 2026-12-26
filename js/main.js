@@ -69,8 +69,10 @@
       const g = this.game, away = g.s.last ? Math.min(OFFLINE_MAX, (Date.now() - g.s.last) / 1000) : 0;
       if (away < 20) return;
       const n = g.furnace(away);
+      const machines = g.simulateFactories(away);
       if (n && this.menu.page) this.made = n; // menyuda bildiriş görünmür, oyuna girəndə deyilir
       else if (n) this.ui.toast(DQ.t('e_offline', n), 'good');
+      if (machines) this.ui.toast(DQ.t('e_factoryOffline', machines), 'good');
     }
 
     // Menyudan və ya ayarlardan oyuna
