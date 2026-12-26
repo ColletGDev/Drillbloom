@@ -56,6 +56,7 @@ em, i { font-style: normal; }
 #want { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 9px; width: max-content; max-width: 240px; font-size: 14px; font-variant-numeric: tabular-nums; }
 #want em { color: var(--dim); }
 #want em.late { color: #ff9a78; }
+#daily { max-width: 230px; color: var(--amber); font-size: 12px; line-height: 1.3; }
 .want { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .want .px.item { width: 24px; height: 24px; }
 .want.ok { color: var(--moss); }

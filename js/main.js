@@ -207,7 +207,7 @@
           else if (e.type === 'boom') navigator.vibrate([80, 40, 160]);
         }
         if (e.type === 'home') this.view.cam.set = false;
-        if (e.type === 'dock' || e.type === 'quota' || e.type === 'layer' || e.type === 'chest') this.saveT = 99;
+        if (e.type === 'dock' || e.type === 'quota' || e.type === 'layer' || e.type === 'chest' || e.type === 'daily') this.saveT = 99;
       }
     }
   }

@@ -243,6 +243,28 @@ test('sifariş sobanı bağlamır: filizi hara verəcəyini oyunçu seçir', () 
   assert.deepEqual(g.loadAll(), { copper: 5 });
 });
 
+test('gündəlik tapşırıq saxlanır, tamamlanma bonus verir və ardıcıl günlər seriyanı artırır', () => {
+  const g = newGame(0), day = '2025-01-01';
+  g.s.daily = { day: '', id: '', progress: 0, goal: 0, streak: 0, lastDone: '', complete: false };
+  g.syncDaily(day);
+  const task = g.s.daily;
+  assert.ok(['mine', 'sell', 'chest'].includes(task.id));
+  assert.equal(g.dailyProgress(task.id, task.goal - 1, day), 0);
+  const reward = g.dailyProgress(task.id, 1, day);
+  assert.ok(reward > 0);
+  assert.equal(task.complete, true);
+  assert.equal(task.streak, 1);
+  assert.equal(JSON.parse(JSON.stringify(g.s)).daily.lastDone, day);
+  assert.ok(g.events.some(e => e.type === 'daily' && e.a === reward));
+
+  g.syncDaily('2025-01-02');
+  assert.equal(g.s.daily.streak, 1);
+  g.dailyProgress(g.s.daily.id, g.s.daily.goal, '2025-01-02');
+  assert.equal(g.s.daily.streak, 2);
+  g.syncDaily('2025-01-04');
+  assert.equal(g.s.daily.streak, 0);
+});
+
 test('xəzinə: hər şaxtada 2-3 sandıq var, bir dəfə açılır, yaddaşda qalır', () => {
   for (let i = 0; i < 6; i++) for (let seed = 1; seed < 12; seed++) {
     const w = DQ.World.generate(i, seed);
@@ -252,6 +274,7 @@ test('xəzinə: hər şaxtada 2-3 sandıq var, bir dəfə açılır, yaddaşda q
   const kinds = new Set();
   for (let k = 0; k < 60; k++) {
     const g = newGame(0), c = g.world.chests[0];
+    g.s.daily.complete = true;
     Math.random = DQ.rng(k + 1);
     g.docked = false; g.s.px = c.x; g.s.py = c.y - 6;
     for (let i = 0; i < 30; i++) g.update({ x: 0, y: 1 });

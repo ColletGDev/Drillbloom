@@ -3,6 +3,13 @@
   'use strict';
   const { M, W, SURF, CPM, SOLID, HARDNESS, ORES, ITEMS } = DQ;
   const DT = 1 / 60;
+  const DAILY_TASKS = [
+    { id: 'mine', goal: 30 },
+    { id: 'sell', goal: 250 },
+    { id: 'chest', goal: 1 },
+  ];
+  const utcDay = () => new Date().toISOString().slice(0, 10);
+  const dayNumber = day => Date.parse(day + 'T00:00:00Z') / 86400000;
 
   function newState() {
     const up = {};
@@ -16,6 +23,8 @@
       order: null, nextOrder: 0, known: {},  // sifariş, növbətinin vaxtı, tanınan filizlər
       boost: false, skin: '', skins: [],     // xəzinədən çıxanlar
       song: '',                              // bu şaxtanın mahnısı, boşdursa qatın özününkü
+      daily: { day: '', id: '', progress: 0, goal: 0, streak: 0, lastDone: '', complete: false },
+      prestige: 0,
       stats: { deep: 0, dug: 0, earned: 0 }, last: 0,
     };
   }
@@ -34,6 +43,8 @@
       this.fullWarn = 0; this.lowWarn = false; this.bedWarn = 0;
       this.smeltT = 0;
       this.part = 0;        // növbəti filiz parçasına qədər yığılan pay
+      this.s.daily = Object.assign({ day: '', id: '', progress: 0, goal: 0, streak: 0, lastDone: '', complete: false }, this.s.daily);
+      this.syncDaily();
       this.recalc();
       this.docked = this.s.py < SURF - 1;
       this.reveal();
@@ -52,6 +63,7 @@
     update(input) {
       const s = this.s, st = this.st, w = this.world;
       s.play += DT;
+      this.syncDaily();
       let ix = input.x, iy = input.y;
       const mag = Math.min(1, Math.hypot(ix, iy));
       const active = mag > 0.08;
@@ -173,6 +185,30 @@
       }
     }
 
+    syncDaily(day = utcDay()) {
+      const d = this.s.daily;
+      if (d.day === day) return;
+      if (!d.lastDone || dayNumber(d.lastDone) !== dayNumber(day) - 1) d.streak = 0;
+      const task = DAILY_TASKS[((dayNumber(day) % DAILY_TASKS.length) + DAILY_TASKS.length) % DAILY_TASKS.length];
+      Object.assign(d, { day, id: task.id, progress: 0, goal: task.goal, complete: false });
+    }
+
+    dailyProgress(id, amount, day) {
+      this.syncDaily(day);
+      const d = this.s.daily;
+      if (d.id !== id || d.complete || amount <= 0) return 0;
+      d.progress = Math.min(d.goal, d.progress + amount);
+      if (d.progress < d.goal) return 0;
+      d.complete = true;
+      d.streak = d.lastDone && dayNumber(d.lastDone) === dayNumber(d.day) - 1 ? d.streak + 1 : 1;
+      d.lastDone = d.day;
+      const reward = 200 + Math.min(d.streak, 10) * 20;
+      this.s.money += reward;
+      this.s.stats.earned += reward;
+      this.emit('daily', reward, d.streak);
+      return reward;
+    }
+
     // Yalnız hərəkət istiqamətindəki xanalar yolu bağlayır: üstünə daş/obsidian düşsə də ilişmir
     blocked(nx, ny, ax, ay) {
       const w = this.world, R = this.st.radius - 0.6;
@@ -233,6 +269,7 @@
         } else b.y = ny;
       }
       if (got) this.emit('pickup', got, gotOre);
+      if (got) this.dailyProgress('mine', got);
     }
 
     reveal() {
@@ -288,6 +325,7 @@
       const gain = Math.max(1, Math.round(n * this.price(id).each));
       this.take(id, n);
       s.money += gain; s.stats.earned += gain;
+      this.dailyProgress('sell', gain);
       if (!quiet) this.emit('sold', gain);
       return gain;
     }
@@ -311,7 +349,12 @@
 
     updateOrder() {
       const s = this.s, O = DQ.ORDER;
-      if (s.order) { if (s.play > s.order.until) { this.endOrder(O.wait); this.emit('orderlate'); } return; }
+      if (s.order) {
+        const left = s.order.until - s.play;
+        if (left <= 30 && left > 0 && !s.order.warned) { s.order.warned = true; this.emit('orderwarning'); }
+        if (s.play > s.order.until) { this.endOrder(O.wait); this.emit('orderlate'); }
+        return;
+      }
       if (s.play < s.nextOrder || !Object.values(s.up).some(Boolean)) return; // birinci müştəri ilk təkmilləşdirmədən sonra gəlir
       const all = this.world.layer.ores.filter(o => s.known[o[0]]), most = Math.max(...all.map(o => o[1]));
       const list = all.length > 2 ? all.filter(o => o[0] !== 'coal') : all, items = [];
@@ -351,14 +394,15 @@
       const s = this.s, left = Object.keys(DQ.SKINS).filter(k => !s.skins.includes(k)), q = Math.random();
       if (q < 0.3 && left.length) {
         s.skin = left[Math.floor(Math.random() * left.length)]; s.skins.push(s.skin);
-        this.emit('chest', 'skin', s.skin, c);
-      } else if (q < 0.55 && !s.boost) { s.boost = true; this.emit('chest', 'boost', DQ.BOOST, c); }
+        this.emit('chest', 'skin', s.skin, c, 'rare');
+      } else if (q < 0.55 && !s.boost) { s.boost = true; this.emit('chest', 'boost', DQ.BOOST, c, 'uncommon'); }
       else { // təxminən yarım çanta filizin pulu
         const ores = this.world.layer.ores, w = ores.reduce((a, o) => a + o[1], 0);
         const gain = Math.round(this.st.cargo * 0.4 * (0.8 + Math.random() * 0.4) * ores.reduce((a, o) => a + o[1] * ITEMS[o[0]].value, 0) / w);
         s.money += gain; s.stats.earned += gain;
-        this.emit('chest', 'money', gain, c);
+        this.emit('chest', 'money', gain, c, 'common');
       }
+      this.dailyProgress('chest', 1);
     }
 
     promo(text) {

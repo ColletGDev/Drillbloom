@@ -152,6 +152,9 @@
 
       const o = g.docked ? null : s.order; // qazanda sifariş göstəricilərin altındadır
       this.set('want', o ? this.wants(o, true) + `<em class="${o.until - s.play < 30 ? 'late' : ''}">${clock(o.until - s.play)}</em>` : '', (e, v) => { e.innerHTML = v; e.hidden = !v; });
+      const daily = s.daily;
+      const dailyText = `${t('daily')}: ${t('daily_' + daily.id)} · ${daily.complete ? t('dailyDone') : daily.progress + '/' + daily.goal} · ${t('daily_streak', daily.streak)}`;
+      this.set('daily', dailyText, (e, v) => { e.textContent = v; });
 
       const tut = s.tut < 5 ? 'tut' + s.tut : '';
       this.set('hint', tut + DQ.lang, e => { e.textContent = tut ? t(tut) : ''; e.hidden = !tut; });
@@ -503,6 +506,7 @@
       else if (e.type === 'sold') this.toast(t('e_sold', DQ.money(e.a)), 'good');
       else if (e.type === 'delivered') this.toast(t('e_delivered', e.a));
       else if (e.type === 'quota') this.toast(t('e_quota'), 'good');
+      else if (e.type === 'daily') this.toast(t('e_daily', DQ.money(e.a)), 'good');
       else if (e.type === 'won') this.toast(t('e_won'), 'good');
       else if (e.type === 'home' && e.a === 'dead') this.toast(t('e_dead'), 'warn');
       else if (e.type === 'home' && e.a === 'rescue') this.toast(t('e_rescue', e.b), 'warn');
