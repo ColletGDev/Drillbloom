@@ -112,6 +112,36 @@ test('filiz toplanır, yük həddini aşmır, evdə boşalır və satılır', ()
   assert.ok(g.s.lv > 0);
 });
 
+test('yanacaq iksiri anbardan birini götürüb çəni tam doldurur', () => {
+  const g = newGame(0);
+  g.s.store.potion_fuel = 2;
+  g.s.fuel = 1;
+  assert.equal(g.drink('potion_fuel'), true);
+  assert.equal(g.s.fuel, g.st.fuel);
+  assert.equal(g.s.store.potion_fuel, 1);
+  assert.equal(g.sell('potion_fuel'), 0);
+  assert.equal(g.sellable(), 0);
+  assert.equal(g.sellAll(), 0);
+  assert.equal(g.s.store.potion_fuel, 1);
+  assert.equal(g.drink('potion_fuel'), true);
+  assert.equal(g.s.store.potion_fuel, undefined);
+  assert.equal(g.drink('potion_fuel'), false);
+});
+
+test('iksirlər sandıqdan və nadir satış bonusu kimi düşür', () => {
+  const g = newGame(0), c = g.world.chests[0], original = Math.random;
+  Math.random = () => 0;
+  try { g.loot(c); } finally { Math.random = original; }
+  assert.equal(g.s.store.potion_fuel, 1);
+  assert.ok(g.events.some(e => e.type === 'chest' && e.a === 'potion' && e.b === 'potion_fuel'));
+
+  g.s.store.coal = 2;
+  Math.random = () => 0;
+  try { assert.ok(g.sell('coal') > 0); } finally { Math.random = original; }
+  assert.equal(g.s.store.potion_fuel, 2);
+  assert.ok(g.events.some(e => e.type === 'potiondrop' && e.a === 'fuel'));
+});
+
 test('soba: 4 filiz + 1 kömür = 1 külçə, böyük dt ilə də', () => {
   const g = newGame(0);
   g.s.up.furnace = 1; g.recalc();
@@ -391,8 +421,9 @@ test('xəzinə: 2-4 sandıq və kəşfiyyat bonusları bir dəfə açılır, yad
     const e = g.events.filter(q => q.type === 'chest');
     assert.equal(e.length, 1);
     kinds.add(e[0].a);
-    assert.equal(e[0].d, e[0].a === 'skin' ? 'rare' : e[0].a === 'boost' ? 'uncommon' : 'common');
+    assert.equal(e[0].d, e[0].a === 'skin' || e[0].a === 'potion' ? 'rare' : e[0].a === 'boost' ? 'uncommon' : 'common');
     if (e[0].a === 'money') assert.ok(g.s.money === e[0].b && e[0].b > 20);
+    if (e[0].a === 'potion') assert.ok(DQ.ITEMS[e[0].b].potion && g.s.store[e[0].b] > 0);
     if (e[0].a === 'skin') assert.ok(DQ.SKINS[g.s.skin] && g.s.skins.includes(g.s.skin));
     if (e[0].a === 'boost') { assert.ok(g.s.boost); g.home('rescue'); assert.equal(g.s.boost, false); }
     if (e[0].a === 'survey') assert.ok(g.s.survey > 0);
@@ -402,6 +433,7 @@ test('xəzinə: 2-4 sandıq və kəşfiyyat bonusları bir dəfə açılır, yad
     assert.deepEqual(again.chests, g.world.chests);
     assert.ok(again.chests[0].got);
   }
+  kinds.delete('potion');
   assert.deepEqual([...kinds].sort(), ['boost', 'money', 'shield', 'skin', 'surge', 'survey']);
 });
 
@@ -443,6 +475,13 @@ test('bütün dillərdə eyni açarlar və eyni {0} yerləri var', () => {
   assert.equal(DQ.guessLang(['tr-TR', 'en']), 'tr');
   assert.equal(DQ.guessLang(['ja', 'zz']), 'en');
   assert.equal(DQ.guessLang(undefined), 'en');
+});
+
+test('hər iksirin adı və qısa təsviri bütün dillərdə var', () => {
+  for (const [lang, words] of Object.entries(DQ.STRINGS)) for (const key of Object.keys(DQ.POTIONS)) {
+    assert.ok(words['potion_' + key], `${lang}: potion_${key}`);
+    assert.ok(words['potion_' + key + '_desc'], `${lang}: potion_${key}_desc`);
+  }
 });
 
 test('gün dövrü dolanır, ayarlarda sabitlənən vaxt dəyişmir', () => {

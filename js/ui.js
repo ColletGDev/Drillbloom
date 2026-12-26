@@ -97,6 +97,7 @@
       else if (a === 'sellall') { this.coins(Object.keys(s.store).filter(k => !s.keep[k])); if (g.sellAll() && s.tut === 3) s.tut = 4; }
       else if (a === 'sell' || a === 'sell10') { this.coins([id]); if (g.sell(id, false, a === 'sell' ? undefined : 10) && s.tut === 3) s.tut = 4; }
       else if (a === 'crate') this.box = id;
+      else if (a === 'drink') g.drink(id);
       else if (a === 'keep') { if (s.keep[id]) delete s.keep[id]; else s.keep[id] = true; }
       else if (a === 'pick') this.pick = id;
       else if (a === 'buy') { if (g.buy(id)) { this.flash = 1; if (s.tut === 4) s.tut = 5; } }
@@ -269,6 +270,8 @@
       if (!ids.length) return `<div class="shop">${shelves}<p class="note">${t('storeEmpty')}</p></div>`;
       const id = this.box;
       if (!id) return `<div class="shop">${shelves}<div class="foot"><p class="note pickbox">${t('pickBox')}</p></div></div>`;
+      if (ITEMS[id].potion) return `<div class="shop">${shelves}<div class="foot"><div class="deal">${itemIcon(id)}<div class="grow"><b>${DQ.itemName(id)}</b>
+          <small>${t('potion_' + ITEMS[id].potion + '_desc')}</small></div></div><button data-act="drink" data-id="${id}" class="wide">${t('drink')} ×${s.store[id]}</button></div></div>`;
       const each = g.price(id).each, need = g.ordered(id), keep = !!s.keep[id];
       return `<div class="shop">${shelves}<div class="foot"><div class="deal">${itemIcon(id)}<div class="grow"><b>${DQ.itemName(id)}</b>
           <small>${each < 10 ? '$' + each.toFixed(1) : DQ.money(each)} ${trend(id)}${need ? ` <span class="held" title="${t('order')}">${icon('order')}${need}</span>` : ''}</small></div>
@@ -534,13 +537,15 @@
       else if (e.type === 'order') this.toast(t('e_order'));
       else if (e.type === 'orderdone') this.toast(t('e_orderdone', DQ.money(e.a)), 'good');
       else if (e.type === 'orderlate') this.toast(t('e_orderlate'), 'warn');
+      else if (e.type === 'potionused') this.toast(t('potion_used', t('potion_' + e.a)), 'good');
+      else if (e.type === 'potiondrop') this.toast(t('potion_found', t('potion_' + e.a)), 'good');
       else if (e.type === 'sonar') this.toast(t('e_sonar', e.a), 'good');
       else if (e.type === 'site') this.toast(t('e_site', t('site_' + e.a)), 'good');
       else if (e.type === 'event') {
         if (e.a === 'tremor') this.app.view.shake = 5;
         this.toast(t('e_event_' + e.a), 'good');
       }
-      else if (e.type === 'chest') this.banner(t('chest'), e.a === 'money' ? '+' + DQ.money(e.b) : t('c_' + e.a, e.b));
+      else if (e.type === 'chest') this.banner(t('chest'), e.a === 'money' ? '+' + DQ.money(e.b) : e.a === 'potion' ? t('c_potion', DQ.itemName(e.b)) : t('c_' + e.a, e.b));
       else if (e.type === 'promo') { this.banner('+$' + e.a, e.b); this.app.save(); }
       else if (e.type === 'layer') this.banner(t('layerN', e.a + 1), t('story_' + DQ.getLayer(e.a).key), 'story');
       else if (e.type === 'smelted' && this.tab === 'furnace' && this.ping <= 0) {

@@ -49,6 +49,14 @@
       };
     }
   });
+  DQ.POTIONS = {
+    fuel: { value: 1, color: [247, 182, 60] },
+  };
+  Object.entries(DQ.POTIONS).forEach(([key, potion], i) => {
+    const id = 'potion_' + key;
+    potion.id = id;
+    DQ.ITEMS[id] = { id, ore: i % DQ.ORES.length, ingot: false, value: potion.value, potion: key };
+  });
 
   const solid = DQ.SOLID = new Uint8Array(64);
   const mobile = DQ.MOBILE = new Uint8Array(64);

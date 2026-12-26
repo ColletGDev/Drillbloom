@@ -23,6 +23,7 @@
       order: null, nextOrder: 0, known: {},  // sifariş, növbətinin vaxtı, tanınan filizlər
       boost: false, skin: '', skins: [],     // xəzinədən çıxanlar
       survey: 0, shield: 0, surge: 0, sites: {},
+      effects: {}, reserve: false,
       song: '',                              // bu şaxtanın mahnısı, boşdursa qatın özününkü
       daily: { day: '', id: '', progress: 0, goal: 0, streak: 0, lastDone: '', complete: false },
       prestige: 0,
@@ -33,6 +34,7 @@
   class Game {
     constructor(state, world) {
       this.s = state || newState();
+      this.s.effects = Object.assign({}, this.s.effects);
       this.world = world || DQ.World.generate(this.s.layer, this.s.seed, this.isOpen(this.s.layer));
       this.events = [];
       this.bits = [];       // yerə tökülən filiz parçaları
@@ -388,24 +390,51 @@
 
     sell(id, quiet, n = this.s.store[id] || 0) {
       const s = this.s;
-      if (!n) return 0;
+      if (!n || ITEMS[id].potion) return 0;
       const gain = Math.max(1, Math.round(n * this.price(id).each));
       this.take(id, n);
       s.money += gain; s.stats.earned += gain;
       this.dailyProgress('sell', gain);
-      if (!quiet) this.emit('sold', gain);
+      if (!quiet) { this.emit('sold', gain); this.maybePotion(); }
       return gain;
     }
     sellable() {
       let sum = 0;
-      for (const id in this.s.store) if (!this.s.keep[id]) sum += this.spare(id) * this.price(id).each;
+      for (const id in this.s.store) if (!this.s.keep[id] && !ITEMS[id].potion) sum += this.spare(id) * this.price(id).each;
       return Math.round(sum);
     }
     sellAll() {
       let sum = 0;
-      for (const id of Object.keys(this.s.store)) if (!this.s.keep[id]) sum += this.sell(id, true, this.spare(id));
-      if (sum) this.emit('sold', sum);
+      for (const id of Object.keys(this.s.store)) if (!this.s.keep[id] && !ITEMS[id].potion) sum += this.sell(id, true, this.spare(id));
+      if (sum) { this.emit('sold', sum); this.maybePotion(); }
       return sum;
+    }
+    drink(id) {
+      const s = this.s, item = ITEMS[id];
+      if (!item || !item.potion || !(s.store[id] > 0)) return false;
+      switch (item.potion) {
+        case 'fuel': s.fuel = this.st.fuel; break;
+        default: return false;
+      }
+      this.take(id, 1);
+      this.emit('potionused', item.potion);
+      return true;
+    }
+    addPotion(key, source, chest) {
+      const potion = DQ.POTIONS[key];
+      if (!potion) return false;
+      this.s.store[potion.id] = (this.s.store[potion.id] || 0) + 1;
+      if (source === 'chest') this.emit('chest', 'potion', potion.id, chest, 'rare');
+      else this.emit('potiondrop', key);
+      return true;
+    }
+    randomPotion() {
+      const keys = Object.keys(DQ.POTIONS);
+      return keys[Math.floor(Math.random() * keys.length)];
+    }
+    maybePotion() {
+      if (Math.random() >= 0.01) return false;
+      return this.addPotion(this.randomPotion(), 'sale');
     }
 
     // --- sifariş ---
@@ -458,7 +487,9 @@
       }
     }
     loot(c) {
-      const s = this.s, left = Object.keys(DQ.SKINS).filter(k => !s.skins.includes(k)), q = Math.random();
+      const s = this.s, left = Object.keys(DQ.SKINS).filter(k => !s.skins.includes(k)), roll = Math.random();
+      if (roll < 0.04) { this.addPotion(this.randomPotion(), 'chest', c); this.dailyProgress('chest', 1); return; }
+      const q = (roll - 0.04) / 0.96;
       if (q < 0.24 && left.length) {
         s.skin = left[Math.floor(Math.random() * left.length)]; s.skins.push(s.skin);
         this.emit('chest', 'skin', s.skin, c, 'rare');

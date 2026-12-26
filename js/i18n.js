@@ -12,7 +12,9 @@
     return s === undefined ? key : args.reduce((r, v, i) => r.replace('{' + i + '}', () => v), s);
   };
   DQ.itemName = function (id) {
-    const it = DQ.ITEMS[id], n = DQ.t(DQ.ORES[it.ore].id + '_');
+    const it = DQ.ITEMS[id];
+    if (it.potion) return DQ.t('potion_' + it.potion);
+    const n = DQ.t(DQ.ORES[it.ore].id + '_');
     if (!it.ingot) return n;
     return DQ.t('ingot', T[DQ.lang].ingot.startsWith('{0}') ? n : n.toLowerCase()); // cümlənin ortasında kiçik hərflə
   };

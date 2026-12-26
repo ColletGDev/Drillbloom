@@ -328,8 +328,10 @@
       for (let i = 0; i < 9; i += 2) box(69 + i, 9, 1, 1, '#33231d');
       const ids = Object.keys(s.store).slice(0, 6);
       ids.forEach((id, i) => {
-        const x = 70 + (i % 3) * 2.6, up = 3 + Math.floor(i / 3) * 3, o = ORES[DQ.ITEMS[id].ore];
-        box(x, up, 2, 2, css(o.color)); box(x, up, 2, 1, css(o.hi));
+        const x = 70 + (i % 3) * 2.6, up = 3 + Math.floor(i / 3) * 3, item = DQ.ITEMS[id];
+        const color = item.potion ? DQ.POTIONS[item.potion].color : ORES[item.ore].color;
+        const hi = item.potion ? color.map(v => Math.min(255, v + 70)) : ORES[item.ore].hi;
+        box(x, up, 2, 2, css(color)); box(x, up, 2, 1, css(hi));
       });
       box(58, 6, 4, 6, '#5d4a3a'); box(58, 6, 4, 1, '#8d7358');
 
