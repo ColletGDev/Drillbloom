@@ -44,6 +44,8 @@
       daily: 'Gündəlik', daily_mine: '30 filiz qaz', daily_sell: '$250 sat', daily_chest: '1 sandıq aç', daily_streak: 'Seriya: {0}', dailyDone: 'Bitdi', e_daily: 'Gündəlik tapşırıq bitdi: +{0}',
       e_prestige: 'Prestij {0}: qazma gücü daimi +10%',
       e_unlock: 'Səviyyə {0}: yeni hissə açıldı',
+      story_soil: 'Yer üzü yalnız başlanğıcdır.', story_sand: 'Qum fırtınası köhnə tunelləri udur.', story_ice: 'Buzun altında su hələ də axır.',
+      story_magma: 'Maqma bu dərinliyi diri saxlayır.', story_core: 'Kristal nüvə səni çağırır.', story_abyss: 'Aşağıda son yoxdur.',
       tut0: 'Basıb sürüşdür və aşağı qaz', tut1: 'Filizi qır, parçalar özü sənə gələcək', tut2: 'Yük dolanda yuxarı qayıt', tut3: '"Hamısını sat" düyməsinə bas', tut4: 'Emalatxanada qazıcını gücləndir',
     },
     en: {
@@ -84,6 +86,8 @@
       daily: 'Daily', daily_mine: 'Mine 30 ore', daily_sell: 'Sell $250', daily_chest: 'Open 1 chest', daily_streak: 'Streak: {0}', dailyDone: 'Complete', e_daily: 'Daily task complete: +{0}',
       e_prestige: 'Prestige {0}: permanent drill power +10%',
       e_unlock: 'Level {0}: new part unlocked',
+      story_soil: 'The surface is only the beginning.', story_sand: 'Sandstorms swallow the old tunnels.', story_ice: 'Water still flows beneath the ice.',
+      story_magma: 'Magma keeps this depth alive.', story_core: 'The crystal core is calling.', story_abyss: 'There is no bottom below.',
       tut0: 'Press and drag, dig down', tut1: 'Break the ore, chunks fly to you', tut2: 'Go back up when cargo is full', tut3: 'Press "Sell all"', tut4: 'Upgrade your drill in the workshop',
     },
     tr: {
@@ -124,6 +128,8 @@
       daily: 'Günlük', daily_mine: '30 cevher kaz', daily_sell: '$250 sat', daily_chest: '1 sandık aç', daily_streak: 'Seri: {0}', dailyDone: 'Tamamlandı', e_daily: 'Günlük görev tamamlandı: +{0}',
       e_prestige: 'Prestij {0}: kalıcı kazma gücü +%10',
       e_unlock: 'Seviye {0}: yeni parça açıldı',
+      story_soil: 'Yeryüzü yalnızca başlangıç.', story_sand: 'Kum fırtınaları eski tünelleri yutuyor.', story_ice: 'Buzun altında su hâlâ akıyor.',
+      story_magma: 'Magma bu derinliği canlı tutuyor.', story_core: 'Kristal çekirdek seni çağırıyor.', story_abyss: 'Aşağıda son yok.',
       tut0: 'Basılı tutup sürükle, aşağı kaz', tut1: 'Cevheri kır, parçalar sana gelir', tut2: 'Yük dolunca yukarı dön', tut3: '"Hepsini sat" düğmesine bas', tut4: 'Atölyede matkabını güçlendir',
     },
     ru: {
@@ -164,6 +170,8 @@
       daily: 'Задание дня', daily_mine: 'Добудь 30 руды', daily_sell: 'Продай на $250', daily_chest: 'Открой 1 сундук', daily_streak: 'Серия: {0}', dailyDone: 'Выполнено', e_daily: 'Задание дня выполнено: +{0}',
       e_prestige: 'Престиж {0}: сила бура навсегда +10%',
       e_unlock: 'Уровень {0}: открыта новая деталь',
+      story_soil: 'Поверхность — лишь начало.', story_sand: 'Песчаные бури поглощают старые туннели.', story_ice: 'Подо льдом всё ещё течёт вода.',
+      story_magma: 'Магма хранит жизнь в этой глубине.', story_core: 'Кристаллическое ядро зовёт тебя.', story_abyss: 'Внизу нет конца.',
       tut0: 'Нажми и веди, копай вниз', tut1: 'Ломай руду, куски сами прилетят', tut2: 'Груз полон? Возвращайся наверх', tut3: 'Нажми «Продать всё»', tut4: 'Улучши бур в мастерской',
     },
     es: {
@@ -204,6 +212,8 @@
       daily: 'Diaria', daily_mine: 'Extrae 30 minerales', daily_sell: 'Vende $250', daily_chest: 'Abre 1 cofre', daily_streak: 'Racha: {0}', dailyDone: 'Completada', e_daily: 'Tarea diaria completada: +{0}',
       e_prestige: 'Prestigio {0}: fuerza permanente del taladro +10%',
       e_unlock: 'Nivel {0}: nueva pieza desbloqueada',
+      story_soil: 'La superficie es solo el comienzo.', story_sand: 'Las tormentas de arena devoran túneles antiguos.', story_ice: 'El agua aún fluye bajo el hielo.',
+      story_magma: 'El magma mantiene viva esta profundidad.', story_core: 'El núcleo cristalino te llama.', story_abyss: 'Abajo no hay final.',
       tut0: 'Mantén pulsado, arrastra y excava', tut1: 'Rompe el mineral, los trozos vienen a ti', tut2: 'Vuelve arriba con la carga llena', tut3: 'Pulsa "Vender todo"', tut4: 'Mejora tu taladro en el taller',
     },
     de: {
@@ -244,6 +254,8 @@
       daily: 'Tagesziel', daily_mine: 'Baue 30 Erz ab', daily_sell: 'Verkaufe für $250', daily_chest: 'Öffne 1 Truhe', daily_streak: 'Serie: {0}', dailyDone: 'Erledigt', e_daily: 'Tagesziel geschafft: +{0}',
       e_prestige: 'Prestige {0}: dauerhaft +10 % Bohrkraft',
       e_unlock: 'Level {0}: neues Teil freigeschaltet',
+      story_soil: 'Die Oberfläche ist erst der Anfang.', story_sand: 'Sandstürme verschlingen alte Tunnel.', story_ice: 'Unter dem Eis fließt noch Wasser.',
+      story_magma: 'Magma hält diese Tiefe am Leben.', story_core: 'Der Kristallkern ruft dich.', story_abyss: 'Dort unten gibt es kein Ende.',
       tut0: 'Drücken, ziehen und nach unten graben', tut1: 'Brich das Erz, die Brocken fliegen zu dir', tut2: 'Fracht voll? Fahr nach oben', tut3: 'Tippe auf „Alles verkaufen“', tut4: 'Verbessere deinen Bohrer in der Werkstatt',
     },
     fr: {
@@ -284,6 +296,8 @@
       daily: 'Défi du jour', daily_mine: 'Extrais 30 minerais', daily_sell: 'Vends pour 250 $', daily_chest: 'Ouvre 1 coffre', daily_streak: 'Série : {0}', dailyDone: 'Terminé', e_daily: 'Défi quotidien terminé : +{0}',
       e_prestige: 'Prestige {0} : puissance permanente +10 %',
       e_unlock: 'Niveau {0} : nouvelle pièce débloquée',
+      story_soil: 'La surface n’est qu’un début.', story_sand: 'Les tempêtes de sable engloutissent les vieux tunnels.', story_ice: 'L’eau coule encore sous la glace.',
+      story_magma: 'Le magma garde cette profondeur en vie.', story_core: 'Le noyau cristallin t’appelle.', story_abyss: 'Il n’y a pas de fond.',
       tut0: 'Appuie, glisse et creuse vers le bas', tut1: 'Casse le minerai, les morceaux viennent à toi', tut2: 'Remonte quand la cargaison est pleine', tut3: 'Appuie sur « Tout vendre »', tut4: 'Améliore ta foreuse à l’atelier',
     },
     pt: {
@@ -324,6 +338,8 @@
       daily: 'Diária', daily_mine: 'Extraia 30 minérios', daily_sell: 'Venda $250', daily_chest: 'Abra 1 baú', daily_streak: 'Sequência: {0}', dailyDone: 'Concluída', e_daily: 'Tarefa diária concluída: +{0}',
       e_prestige: 'Prestígio {0}: poder permanente da broca +10%',
       e_unlock: 'Nível {0}: nova peça desbloqueada',
+      story_soil: 'A superfície é só o começo.', story_sand: 'Tempestades de areia engolem túneis antigos.', story_ice: 'A água ainda corre sob o gelo.',
+      story_magma: 'O magma mantém esta profundidade viva.', story_core: 'O núcleo de cristal está chamando.', story_abyss: 'Lá embaixo não há fim.',
       tut0: 'Pressione, arraste e cave para baixo', tut1: 'Quebre o minério, os pedaços vêm até você', tut2: 'Volte quando a carga encher', tut3: 'Toque em "Vender tudo"', tut4: 'Melhore sua broca na oficina',
     },
   };

@@ -424,6 +424,13 @@ test('hər yeni şaxtada mahnı dəyişir və hamısının 8 dildə adı var', (
   assert.ok(heard.size >= 7);
 });
 
+test('hər qat hekayəsini bütün səkkiz dildə göstərmək üçün tərcümə var', () => {
+  for (const layer of DQ.LAYERS) for (const lang of DQ.LANGS) {
+    assert.ok(DQ.STRINGS[lang]['story_' + layer.key], lang + '.' + layer.key);
+  }
+  for (const lang of DQ.LANGS) assert.ok(DQ.STRINGS[lang].story_abyss, lang + '.abyss');
+});
+
 test('ikonların sətirləri bərabərdir və hər təkmilləşdirmənin ikonu var', () => {
   for (const [name, [pal, rows]] of Object.entries(DQ.ICONS)) for (const r of rows) {
     assert.equal(r.length, rows.length, name + ': ' + r);

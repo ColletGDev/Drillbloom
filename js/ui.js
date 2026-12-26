@@ -491,10 +491,11 @@
       while (box.children.length > 3) box.firstChild.remove();
       setTimeout(() => d.remove(), 3200);
     }
-    banner(a, b) {
+    banner(a, b, kind) {
       const e = $('banner');
       e.innerHTML = '<small></small><b></b>';
       e.firstChild.textContent = a; e.lastChild.textContent = b;
+      e.classList.toggle('story', kind === 'story');
       e.classList.remove('play'); void e.offsetWidth; e.classList.add('play');
     }
 
@@ -519,7 +520,7 @@
       else if (e.type === 'orderlate') this.toast(t('e_orderlate'), 'warn');
       else if (e.type === 'chest') this.banner(t('chest'), e.a === 'money' ? '+' + DQ.money(e.b) : t('c_' + e.a, e.b));
       else if (e.type === 'promo') { this.banner('+$' + e.a, e.b); this.app.save(); }
-      else if (e.type === 'layer') this.banner(t('layerN', e.a + 1), DQ.layerName(e.a));
+      else if (e.type === 'layer') this.banner(t('layerN', e.a + 1), t('story_' + DQ.getLayer(e.a).key), 'story');
       else if (e.type === 'smelted' && this.tab === 'furnace' && this.ping <= 0) {
         this.ping = 0.25;
         this.bits.push({ k: 'ingot', id: e.b, t: 0 });
