@@ -192,7 +192,7 @@
           // işıq
           const dx = x + 0.5 - px, dy = y + 0.5 - py, d2 = dx * dx + dy * dy;
           let l = seen[n] / 255;
-          if (potionGlow && game.isRareRevealed(n)) l = Math.max(l, 0.8);
+          if (game.isRareRevealed(n)) l = Math.max(l, 0.8);
           if (l > 0) l *= d2 < R2 ? 0.64 + 0.5 * (1 - d2 / R2) * flick : 0.64;
 
           if (m >= M.ORE) {
