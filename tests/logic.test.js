@@ -21,11 +21,21 @@ function newGame(layer, over) {
 }
 function carve(w, x0, y0, x1, y1, m) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) w.c[y * W + x] = m; }
 
-test('eyni toxum eyni dünyanı yaradır, bütün qatlar yaranır', () => {
+test('eyni toxum eyni dünyanı yaradır və yeni filizləri damarlaşdırır', () => {
+  const landmarks = new Set();
   for (let i = 0; i < 7; i++) {
-    const a = DQ.World.generate(i, 5), b = DQ.World.generate(i, 5);
-    assert.deepEqual(a.c, b.c);
-    for (const [id] of a.layer.ores) assert.ok(count(a, M.ORE + DQ.ORE_INDEX[id]) > 40, `qat ${i + 1}: ${id} azdır`);
+    for (let seed = 1; seed <= 11; seed++) {
+      const a = DQ.World.generate(i, seed), b = DQ.World.generate(i, seed);
+      assert.deepEqual(a.c, b.c);
+      assert.deepEqual(a.landmarks, b.landmarks);
+      for (const site of a.landmarks) landmarks.add(site.kind);
+      if (seed === 5) for (const [id] of a.layer.ores) assert.ok(count(a, M.ORE + DQ.ORE_INDEX[id]) > 40, `qat ${i + 1}: ${id} azdır`);
+    }
+  }
+  assert.deepEqual([...landmarks].sort(), ['fossil', 'geode', 'meteor', 'outpost', 'shaft']);
+  for (const id of ['tin', 'amber', 'cobalt', 'amethyst', 'meteorite']) {
+    assert.ok(DQ.ITEMS[id]);
+    assert.ok(DQ.ORE_INDEX[id] >= 10);
   }
 });
 
@@ -132,6 +142,49 @@ test('soba: atılan filiz satılmır, geri götürüləndə itmir, bahalısı bi
   assert.equal(g.unload('copper'), 9);
   assert.equal(g.s.store.copper, 36); assert.equal(g.s.store.coal, 9);
   assert.equal(g.furnace(100), 0);
+});
+
+test('kəşfiyyat dəsti sonar, istilik sipəri, yanacaq qənaəti və dronu gücləndirir', () => {
+  const g = newGame(2), base = DQ.stats(g.s.up, g.s.lv);
+  const upgraded = Object.assign({}, g.s.up, { sonar: 1, thermal: 1, recycler: 1, drone: 1 });
+  const next = DQ.stats(upgraded, g.s.lv);
+  assert.ok(next.sonar > 0);
+  assert.ok(next.heat > base.heat);
+  assert.ok(next.fuelUse < base.fuelUse);
+  assert.ok(next.cargo > base.cargo);
+  assert.ok(next.magnet > base.magnet);
+
+  g.s.up.sonar = 1; g.recalc();
+  const x = Math.floor(g.s.px + 10), y = Math.floor(SURF + 90), i = y * W + x;
+  g.world.c[i] = M.ORE + DQ.ORE_INDEX.amethyst; g.world.seen[i] = 0;
+  g.s.py = y;
+  assert.ok(g.scanSonar() > 0);
+  assert.equal(g.world.seen[i], 255);
+});
+
+test('kəşf yerləri gündəliyə bir dəfə düşür, dünya yaddaşında qalır', () => {
+  const g = newGame(2), site = { kind: 'geode', x: g.s.px, y: g.s.py };
+  g.world.landmarks = [site];
+  const before = g.s.xp;
+  g.updateLandmarks();
+  const after = g.s.xp;
+  g.updateLandmarks();
+  assert.equal(g.s.sites.geode, true);
+  assert.ok(after > before);
+  assert.equal(g.s.xp, after);
+  assert.deepEqual(DQ.World.unpack(JSON.parse(JSON.stringify(g.world.pack()))).landmarks, [site]);
+});
+
+test('kristal çiçəklənməsi və yeraltı titrəyişlər vaxtlı, faydalı hadisələrdir', () => {
+  const g = newGame(2);
+  g.docked = false;
+  g.eventTimer = 0;
+  g.updateEvent(DQ.DT);
+  assert.ok(['bloom', 'tremor'].includes(g.event));
+  assert.equal(g.eventLeft, 20);
+  assert.ok(g.events.some(e => e.type === 'event' && e.a === g.event));
+  g.updateEvent(21);
+  assert.equal(g.event, '');
 });
 
 test('kvota layı açır, dibi deşəndə növbəti qat başlayır', () => {
@@ -243,10 +296,10 @@ test('sifariş sobanı bağlamır: filizi hara verəcəyini oyunçu seçir', () 
   assert.deepEqual(g.loadAll(), { copper: 5 });
 });
 
-test('xəzinə: hər şaxtada 2-3 sandıq var, bir dəfə açılır, yaddaşda qalır', () => {
+test('xəzinə: 2-4 sandıq və kəşfiyyat bonusları bir dəfə açılır, yaddaşda qalır', () => {
   for (let i = 0; i < 6; i++) for (let seed = 1; seed < 12; seed++) {
     const w = DQ.World.generate(i, seed);
-    assert.ok(w.chests.length === 2 || w.chests.length === 3);
+    assert.ok(w.chests.length >= 2 && w.chests.length <= 4);
     for (const c of w.chests) assert.ok(c.x > 20 && c.x < W - 20 && c.y > SURF + 60 && c.y < w.H - 30, JSON.stringify(c));
   }
   const kinds = new Set();
@@ -261,11 +314,14 @@ test('xəzinə: hər şaxtada 2-3 sandıq var, bir dəfə açılır, yaddaşda q
     if (e[0].a === 'money') assert.ok(g.s.money === e[0].b && e[0].b > 20);
     if (e[0].a === 'skin') assert.ok(DQ.SKINS[g.s.skin] && g.s.skins.includes(g.s.skin));
     if (e[0].a === 'boost') { assert.ok(g.s.boost); g.home('rescue'); assert.equal(g.s.boost, false); }
+    if (e[0].a === 'survey') assert.ok(g.s.survey > 0);
+    if (e[0].a === 'shield') assert.ok(g.s.shield > 0);
+    if (e[0].a === 'surge') assert.ok(g.s.surge > 0);
     const again = DQ.World.unpack(JSON.parse(JSON.stringify(g.world.pack())));
     assert.deepEqual(again.chests, g.world.chests);
     assert.ok(again.chests[0].got);
   }
-  assert.deepEqual([...kinds].sort(), ['boost', 'money', 'skin']);
+  assert.deepEqual([...kinds].sort(), ['boost', 'money', 'shield', 'skin', 'surge', 'survey']);
 });
 
 test('sandıqsız köhnə yaddaş açılır, altı qazılan sandıq düşür', () => {

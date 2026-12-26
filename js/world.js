@@ -48,6 +48,7 @@
       this.tick = 0;
       this.reactions = [];
       this.chests = [];
+      this.landmarks = [];
       this.r = rng(seed ^ 0x51ed);
     }
 
@@ -102,6 +103,7 @@
       }
       if (open) this.unseal();
       this.bury(true);
+      this.makeLandmarks();
 
       for (let y = 0; y < SURF + 12; y++) {
         const v = y < SURF ? 255 : Math.max(0, 255 - (y - SURF) * 22);
@@ -119,6 +121,42 @@
         for (let j = y - 11; j < y + 2; j++) for (let i = x - 8; i <= x + 8; i++) {
           c[j * W + i] = j < y - 9 || j >= y || Math.abs(i - x) > 6 ? M.HARD : M.AIR;
         }
+      }
+    }
+
+    makeLandmarks() {
+        const candidates = [
+          { kind: 'fossil', ore: 'amber', layers: [0, 1] },
+          { kind: 'outpost', ore: 'tin', layers: [0, 1, 2] },
+          { kind: 'geode', ore: 'amethyst', layers: [2, 4] },
+          { kind: 'shaft', ore: 'cobalt', layers: [2, 3] },
+          { kind: 'meteor', ore: 'meteorite', layers: [3, 4] },
+        ].filter(site => (site.layers.includes(this.layerIndex) || this.layerIndex >= 5) &&
+          this.layer.ores.some(ore => ore[0] === site.ore));
+        const r = rng(this.seed ^ 0x10ac);
+        for (const site of candidates) {
+          if (r() > 0.78) continue;
+          let x = Math.floor(22 + r() * (W - 44));
+          if (x >= DQ.PADS[0][0] - 8 && x <= DQ.PADS[1][1] + 8) x = x < DQ.HOME_X ? 45 : 155;
+          const y = Math.floor(SURF + 80 + r() * Math.max(1, this.H - SURF - DQ.FLOOR - 150));
+          const shaft = site.kind === 'shaft', rx = shaft ? 4 : 8, ry = shaft ? 17 : 6;
+          for (let yy = y - ry; yy <= y + ry; yy++) for (let xx = x - rx - 1; xx <= x + rx + 1; xx++) {
+            if (xx < 6 || xx >= W - 6 || yy < SURF + 12 || yy >= this.H - DQ.FLOOR - 4) continue;
+            const d = shaft ? Math.abs(xx - x) / rx : Math.hypot((xx - x) / rx, (yy - y) / ry);
+            const i = yy * W + xx;
+            if (d < 0.72) this.c[i] = M.AIR;
+            else if (d < 1.18) this.c[i] = M.HARD;
+          }
+          const ore = M.ORE + DQ.ORE_INDEX[site.ore];
+          this.vein(x - rx, y, DQ.ORE_INDEX[site.ore], r);
+          this.vein(x + rx, y - 2, DQ.ORE_INDEX[site.ore], r);
+          for (let n = 0; n < 7; n++) {
+            const xx = Math.max(6, Math.min(W - 7, x + Math.floor((r() - 0.5) * rx * 2)));
+            const yy = Math.max(SURF + 12, Math.min(this.H - DQ.FLOOR - 5, y + Math.floor((r() - 0.5) * ry * 1.2)));
+            if (this.c[yy * W + xx] === M.HARD) this.c[yy * W + xx] = ore;
+          }
+          if (site.kind === 'outpost') this.chests.push({ x, y: y + ry - 1, got: false, kind: 'outpost' });
+          this.landmarks.push({ kind: site.kind, x, y });
       }
     }
 
@@ -264,7 +302,7 @@
       for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
         fog.push(this.seen[Math.min(this.H - 1, y * 4 + 2) * W + x * 4 + 2]);
       }
-      return { layer: this.layerIndex, seed: this.seed, c: b64(runs), fog: b64(fog), chests: this.chests };
+      return { layer: this.layerIndex, seed: this.seed, c: b64(runs), fog: b64(fog), chests: this.chests, landmarks: this.landmarks };
     }
 
     static unpack(p) {
@@ -275,7 +313,12 @@
       if (i !== w.c.length) throw new Error('world size mismatch');
       const fog = unb64(p.fog), sw = W >> 2;
       for (let y = 0; y < w.H; y++) for (let x = 0; x < W; x++) w.seen[y * W + x] = fog[(y >> 2) * sw + (x >> 2)];
-      if (p.chests) w.chests = p.chests; else w.bury(false); // sandıqlar olmayan köhnə yaddaş
+      w.landmarks = p.landmarks || [];
+      if (p.chests) w.chests = p.chests;
+      else {
+        w.bury(false);
+        for (const site of w.landmarks) if (site.kind === 'outpost') w.chests.push({ x: site.x, y: site.y + 5, got: false, kind: 'outpost' });
+      }
       return w;
     }
   }

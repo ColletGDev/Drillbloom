@@ -15,6 +15,7 @@
       play: 0, fuel: 32, hull: 60, px: DQ.HOME_X, py: SURF - 9, tut: 0,
       order: null, nextOrder: 0, known: {},  // sifariş, növbətinin vaxtı, tanınan filizlər
       boost: false, skin: '', skins: [],     // xəzinədən çıxanlar
+      survey: 0, shield: 0, surge: 0, sites: {},
       song: '',                              // bu şaxtanın mahnısı, boşdursa qatın özününkü
       stats: { deep: 0, dug: 0, earned: 0 }, last: 0,
     };
@@ -33,6 +34,10 @@
       this.inWater = 0; this.inLava = 0;
       this.fullWarn = 0; this.lowWarn = false; this.bedWarn = 0;
       this.smeltT = 0;
+      this.sonarT = 0;
+      this.eventTimer = 90 + Math.random() * 30;
+      this.event = '';
+      this.eventLeft = 0;
       this.part = 0;        // növbəti filiz parçasına qədər yığılan pay
       this.recalc();
       this.docked = this.s.py < SURF - 1;
@@ -52,6 +57,7 @@
     update(input) {
       const s = this.s, st = this.st, w = this.world;
       s.play += DT;
+      for (const id of ['survey', 'shield', 'surge']) s[id] = Math.max(0, s[id] - DT);
       let ix = input.x, iy = input.y;
       const mag = Math.min(1, Math.hypot(ix, iy));
       const active = mag > 0.08;
@@ -83,10 +89,10 @@
         s.hull = Math.min(st.hull, s.hull + st.hull * DT * 0.6);
         this.lowWarn = false;
       } else {
-        s.fuel = Math.max(0, s.fuel - DT * (active ? 1 + this.dig * 0.35 : 0.15));
+        s.fuel = Math.max(0, s.fuel - DT * (active ? 1 + this.dig * 0.35 : 0.15) * st.fuelUse);
         if (!this.lowWarn && s.fuel < st.fuel * 0.3) { this.lowWarn = true; this.emit('lowfuel'); }
         if (this.inLava) {
-          s.hull -= DT * 26 * (1 - st.heat) * Math.min(1, this.inLava / 8);
+          s.hull -= DT * 26 * (1 - st.heat) * (s.shield > 0 ? 0.35 : 1) * Math.min(1, this.inLava / 8);
           if (s.hull <= 0) { this.home('dead'); return; }
         }
         if (this.depth + DQ.layerOffset(s.layer) > s.stats.deep) s.stats.deep = this.depth + DQ.layerOffset(s.layer);
@@ -94,10 +100,16 @@
 
       this.updateBits();
       this.updateChests();
+      this.updateLandmarks();
       this.updateOrder();
       this.furnace(DT);
       this.fullWarn -= DT; this.bedWarn -= DT;
       this.reveal();
+      if (!this.docked && st.sonar) {
+        this.sonarT -= DT;
+        if (this.sonarT <= 0) { this.sonarT = 12; this.scanSonar(); }
+      } else this.sonarT = 0;
+      this.updateEvent(DT);
       w.step(s.py - 120, s.py + 120);
       while (w.reactions.length) { const y = w.reactions.pop(), x = w.reactions.pop(); this.emit('steam', x, y); }
 
@@ -116,6 +128,50 @@
       }
       this.inWater = wa > 8 ? wa : 0;
       this.inLava = la;
+    }
+
+    scanSonar(range = this.st.sonar) {
+      const { px, py } = this.s, w = this.world, R = range, seen = w.seen;
+      let found = 0;
+      for (let y = Math.max(0, Math.floor(py - R)); y <= Math.min(w.H - 1, py + R); y++) {
+        for (let x = Math.max(0, Math.floor(px - R)); x <= Math.min(W - 1, px + R); x++) {
+          if ((x + 0.5 - px) ** 2 + (y + 0.5 - py) ** 2 > R * R) continue;
+          const i = y * W + x, m = w.c[i];
+          if (m >= M.ORE && m < M.ORE + ORES.length && seen[i] < 255) {
+            seen[i] = 255;
+            found++;
+          }
+        }
+      }
+      if (found) this.emit('sonar', found);
+      return found;
+    }
+
+    updateLandmarks() {
+      const s = this.s;
+      for (const site of this.world.landmarks) {
+        if (s.sites[site.kind] || Math.hypot(site.x - s.px, site.y - s.py) > this.st.radius + 6) continue;
+        s.sites[site.kind] = true;
+        this.addXp(20 + this.world.layerIndex * 5);
+        this.emit('site', site.kind);
+      }
+    }
+
+    updateEvent(dt) {
+      if (this.docked) return;
+      if (this.eventLeft > 0) {
+        this.eventLeft = Math.max(0, this.eventLeft - dt);
+        if (!this.eventLeft) this.event = '';
+        return;
+      }
+      this.eventTimer -= dt;
+      if (this.eventTimer > 0) return;
+      this.eventTimer = 120 + Math.random() * 45;
+      const hasAmethyst = this.world.layer.ores.some(ore => ore[0] === 'amethyst');
+      this.event = hasAmethyst && Math.random() < 0.5 ? 'bloom' : 'tremor';
+      this.eventLeft = 20;
+      if (this.event === 'tremor') this.scanSonar(Math.max(24, this.st.light + 8));
+      this.emit('event', this.event);
     }
 
     drillCells(dx, dy, empty) {
@@ -148,7 +204,8 @@
       if (m >= M.ORE) {
         const ore = m - M.ORE;
         this.addXp(ORES[ore].xp);
-        this.part += DQ.ORE_YIELD;
+        const bonus = (this.s.surge > 0 ? 1.5 : 1) * (this.event === 'bloom' ? 1.5 : 1);
+        this.part += DQ.ORE_YIELD * bonus;
         if (this.part < 1) return;
         this.part--;
         this.bits.push({
@@ -236,7 +293,7 @@
     }
 
     reveal() {
-      const s = this.s, w = this.world, R = this.st.light, seen = w.seen;
+      const s = this.s, w = this.world, R = this.st.light + (s.survey > 0 ? 14 : 0), seen = w.seen;
       const y0 = Math.max(0, Math.floor(s.py - R)), y1 = Math.min(w.H - 1, Math.ceil(s.py + R));
       const x0 = Math.max(0, Math.floor(s.px - R)), x1 = Math.min(W - 1, Math.ceil(s.px + R));
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
@@ -349,10 +406,13 @@
     }
     loot(c) {
       const s = this.s, left = Object.keys(DQ.SKINS).filter(k => !s.skins.includes(k)), q = Math.random();
-      if (q < 0.3 && left.length) {
+      if (q < 0.24 && left.length) {
         s.skin = left[Math.floor(Math.random() * left.length)]; s.skins.push(s.skin);
         this.emit('chest', 'skin', s.skin, c);
-      } else if (q < 0.55 && !s.boost) { s.boost = true; this.emit('chest', 'boost', DQ.BOOST, c); }
+      } else if (q < 0.4 && !s.boost) { s.boost = true; this.emit('chest', 'boost', DQ.BOOST, c); }
+      else if (q < 0.58) { s.survey = 45; this.emit('chest', 'survey', 45, c); }
+      else if (q < 0.73) { s.shield = 45; this.emit('chest', 'shield', 45, c); }
+      else if (q < 0.88) { s.surge = 45; this.emit('chest', 'surge', 45, c); }
       else { // təxminən yarım çanta filizin pulu
         const ores = this.world.layer.ores, w = ores.reduce((a, o) => a + o[1], 0);
         const gain = Math.round(this.st.cargo * 0.4 * (0.8 + Math.random() * 0.4) * ores.reduce((a, o) => a + o[1] * ITEMS[o[0]].value, 0) / w);

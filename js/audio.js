@@ -129,6 +129,12 @@
         case 'orderdone': this.run([0, 2, 4, 7, 9], 0.16, 'triangle', 0.12, 0.06); break;
         case 'orderlate': this.tone(300, 0.25, 'triangle', 0.08, 0.6); break;
         case 'chest': this.hiss(0.25, 900, 0.2); this.run([0, 2, 4, 6, 8, 11], 0.35, 'square', 0.05, 0.07, 0.1); break;
+        case 'sonar': this.tone(620, 0.32, 'sine', 0.06, 2.4); this.tone(930, 0.2, 'triangle', 0.035, 1.4, 0.08); break;
+        case 'site': this.run([0, 4, 7, 11], 0.26, 'triangle', 0.08, 0.07); break;
+        case 'event':
+          if (e.a === 'tremor') { this.hiss(0.7, 120, 0.35); this.tone(72, 0.8, 'sawtooth', 0.12, 0.55); }
+          else this.run([0, 3, 5, 7], 0.22, 'sine', 0.07, 0.08);
+          break;
         case 'throw': this.tone(150 + Math.random() * 60, 0.09, 'triangle', 0.12, 0.5, 0.2); this.hiss(0.25, 900, 0.06); break;
         case 'ingot': this.tone(this.score.hz(4 + Math.floor(Math.random() * 3), 2), 0.18, 'sine', 0.06); break;
         case 'lift': this.tone(90, 0.85, 'sawtooth', 0.05, 1.5); this.hiss(0.8, 500, 0.08); break;

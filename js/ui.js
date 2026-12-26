@@ -6,6 +6,7 @@
 
   // Emalatxana sxemi: ikon hansı tərəfdədir və qazıcının harasını göstərir (vahid: radius, burun aşağı)
   const LEFT = ['engine', 'tank', 'cargo', 'magnet'], RIGHT = ['armor', 'power', 'size', 'light'];
+  const FIELD_KIT = ['sonar', 'thermal', 'recycler', 'drone'];
   const SPOT = { engine: [-0.2, -0.78], tank: [-0.43, -0.2], cargo: [0, -0.34], magnet: [-0.45, 0.4], armor: [0.52, -0.42], power: [0.95, -0.12], size: [1.3, 0.3], light: [0.17, 0.46] };
   const DAYS = ['auto', 'dawn', 'day', 'sunset', 'night'];
 
@@ -301,6 +302,8 @@
         power: x => '×' + (x.power < 10 ? x.power.toFixed(1) : DQ.fmt(x.power)), tank: x => x.fuel, cargo: x => x.cargo,
         engine: x => (x.speed / DQ.CPM).toFixed(1), size: x => (x.radius * 2 / DQ.CPM).toFixed(1), magnet: x => (x.magnet / DQ.CPM).toFixed(1),
         light: x => (x.light / DQ.CPM).toFixed(1), armor: x => x.hull, furnace: x => Math.round(x.smelt * 60),
+        sonar: x => x.sonar ? x.sonar + 'm' : '—', thermal: x => Math.round(x.heat * 100) + '%',
+        recycler: x => Math.round((1 - x.fuelUse) * 100) + '%', drone: x => x.cargo,
       }[id];
       const next = full ? '' : `<i>→</i><strong>${f(DQ.stats(Object.assign({}, g.s.up, { [id]: lv + 1 }), g.s.lv))}</strong>`;
       return `<div class="pick">${icon(id)}<div class="grow"><b>${t('up_' + id)}</b><small>${t('up_' + id + '_d')}</small></div><div class="fx n">${f(g.st)}${next}</div></div>
@@ -316,7 +319,16 @@
           ${icon(id)}<i>${lv}</i><span>${full ? t('max') : DQ.money(DQ.upgradeCost(id, lv))}</span></button>`;
       };
       return `<div class="shop"><div class="rig"><div class="side">${LEFT.map(slot).join('')}</div><div class="bench"><canvas id="doll"></canvas></div><div class="side">${RIGHT.map(slot).join('')}</div></div>
-        <div>${this.upgradeBox(this.pick)}${this.heads()}</div></div>`;
+        <h3>${t('fieldKit')}</h3><div class="field-kit">${FIELD_KIT.map(slot).join('')}</div>
+        <div>${this.upgradeBox(this.pick)}${this.heads()}${this.journal()}</div></div>`;
+    }
+
+    journal() {
+      const s = this.app.game.s, sites = ['geode', 'fossil', 'outpost', 'shaft', 'meteor'];
+      const known = ORES.filter(o => s.known[o.id]).length, found = sites.filter(id => s.sites[id]).length;
+      return `<h3>${icon('journal')} ${t('journal')}</h3><p class="note">${t('journalHint', known, ORES.length, found, sites.length)}</p>
+        <div class="journal">${ORES.map(o => `<div class="entry${s.known[o.id] ? '' : ' unknown'}">${s.known[o.id] ? itemIcon(o.id) : icon('lock')}<span>${s.known[o.id] ? DQ.itemName(o.id) : t('undiscovered')}</span></div>`).join('')}</div>
+        <div class="journal sites">${sites.map(id => `<div class="entry${s.sites[id] ? '' : ' unknown'}">${s.sites[id] ? icon('journal') : icon('lock')}<span>${s.sites[id] ? t('site_' + id) : t('undiscovered')}</span></div>`).join('')}</div>`;
     }
 
     // Qazıcının 6 başlığı: açılanlar rəngli, qalanları kölgə, altında lazım olan səviyyə
@@ -357,7 +369,8 @@
         const q = Math.round(k * 1.34), y = Math.round(cy + k * 1.34) + 5;
         g.fillStyle = '#f7b63c'; g.fillRect(cx - q, y, q * 2, 1); g.fillRect(cx - q, y - 2, 1, 5); g.fillRect(cx + q - 1, y - 2, 1, 5);
       }
-      const left = LEFT.includes(id), i = (left ? LEFT : RIGHT).indexOf(id);
+      const left = LEFT.includes(id), side = left ? LEFT : RIGHT, i = side.indexOf(id);
+      if (i < 0) return;
       const x0 = left ? 0 : w - 1, y0 = Math.round((i + 0.5) / 4 * h), x1 = Math.round(cx + SPOT[id][0] * k), y1 = Math.round(cy + SPOT[id][1] * k);
       const bend = left ? 7 : w - 8, n = Math.max(Math.abs(x1 - bend), Math.abs(y1 - y0), 1);
       const dot = (x, y, z, col) => { g.fillStyle = col; g.fillRect(x - (z >> 1), y - (z >> 1), z, z); };
@@ -510,6 +523,12 @@
       else if (e.type === 'order') this.toast(t('e_order'));
       else if (e.type === 'orderdone') this.toast(t('e_orderdone', DQ.money(e.a)), 'good');
       else if (e.type === 'orderlate') this.toast(t('e_orderlate'), 'warn');
+      else if (e.type === 'sonar') this.toast(t('e_sonar', e.a), 'good');
+      else if (e.type === 'site') this.toast(t('e_site', t('site_' + e.a)), 'good');
+      else if (e.type === 'event') {
+        if (e.a === 'tremor') this.app.view.shake = 5;
+        this.toast(t('e_event_' + e.a), 'good');
+      }
       else if (e.type === 'chest') this.banner(t('chest'), e.a === 'money' ? '+' + DQ.money(e.b) : t('c_' + e.a, e.b));
       else if (e.type === 'promo') { this.banner('+$' + e.a, e.b); this.app.save(); }
       else if (e.type === 'layer') this.banner(t('layerN', e.a + 1), DQ.layerName(e.a));
