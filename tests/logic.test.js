@@ -86,20 +86,19 @@ test('ekspedisiya dərinləşdikcə mükafatı artırır və hər qatda güc se�
   assert.equal(g.startExpedition(), true);
   const firstSeed = g.world.seed;
   assert.equal(g.startExpedition(), false);
+  assert.equal(g.s.expedition.multiplier, 1);
+  assert.equal(g.s.expedition.pending.length, 2);
+  assert.equal(g.chooseExpeditionPower(g.s.expedition.pending[0]), true);
+  g.s.py = DQ.SURF + 45 * DQ.CPM; g.update({ x: 0, y: 0 });
   assert.equal(g.s.expedition.multiplier, 2);
-  assert.equal(g.s.expedition.pending.length, 3);
-  assert.equal(g.chooseExpeditionPower('power'), true);
   g.s.maxLayer = 1; g.s.quotaDone = true;
   assert.equal(g.goLayer(1), true);
   assert.notEqual(g.world.seed, firstSeed);
-  assert.equal(g.s.expedition.multiplier, 3);
-  assert.equal(g.s.expedition.pending.length, 3);
-  const power = 'power';
-  assert.ok(g.s.expedition.pending.includes(power));
+  assert.equal(g.s.expedition.pending.length, 2);
+  const power = g.s.expedition.pending[0];
   assert.equal(g.chooseExpeditionPower(power), true);
   assert.equal(g.chooseExpeditionPower(power), false);
   assert.equal(g.s.expedition.pending.length, 0);
-  assert.equal(g.st.power, 1.3);
 });
 
 test('ekspedisiya yükü yalnız təhlükəsiz qayıdışda götürür; ölümdə itir', () => {

@@ -1,0 +1,236 @@
+// Başlanğıc: idarəetmə, dövr, yadda saxlama.
+(function (DQ) {
+  'use strict';
+  // Açarlar oyunun köhnə adındadır: dəyişsək, oyunçuların yaddaşı itər
+  const KEY = 'derin-qaz.v1', KEY_SET = 'derin-qaz.settings';
+  const OFFLINE_MAX = 2 * 3600;
+
+  class App {
+    constructor() {
+      this.set = Object.assign({ sfx: 0.7, music: 0.4, lang: DQ.guessLang(navigator.languages), vibro: true, day: 'auto', song: 'auto' }, this.read(KEY_SET));
+      if (!DQ.LANGS.includes(this.set.lang)) this.set.lang = 'en';
+      if (!DQ.SONGS[this.set.song]) this.set.song = 'auto';
+      DQ.lang = this.set.lang;
+      this.sound = new DQ.Sound();
+      this.paused = false;
+      this.keys = {};
+      this.drag = null;
+      this.acc = 0; this.last = 0; this.saveT = 0;
+      this.load();
+      this.view = new DQ.Renderer(document.getElementById('game'));
+      this.view.onSound = type => this.sound.event({ type });
+      this.ui = new DQ.UI(this);
+      this.menu = new DQ.Menu(this);
+      this.paused = true;
+      this.menu.go('main');
+      this.applySettings();
+      this.input();
+      this.offline();
+      const frame = now => {
+        requestAnimationFrame(frame); // əvvəlcə növbəti kadr: xəta dövrü dayandırmasın
+        try { this.frame(now); } catch (e) { this.crash(e); }
+      };
+      requestAnimationFrame(frame);
+    }
+
+    // Xətanı ekranda göstərir ki, telefonda da şəklini çəkmək mümkün olsun
+    crash(e) {
+      if (this.crashed) return;
+      this.crashed = true;
+      console.error(e);
+      const d = document.createElement('pre');
+      d.textContent = 'XƏTA: ' + (e && (e.stack || e.message) || e);
+      d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;max-height:40vh;overflow:auto;white-space:pre-wrap;background:#300;color:#fff;padding:8px;font-size:11px';
+      d.onclick = () => d.remove();
+      document.body.appendChild(d);
+    }
+
+    read(key) {
+      try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+    }
+    write(key, v) {
+      try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { console.warn('save failed', e); }
+    }
+
+    load() {
+      const d = this.read(KEY);
+      let state = null, world = null;
+      if (d && d.state && d.state.v === 1) {
+        const base = DQ.newState();
+        state = Object.assign(base, d.state, { up: Object.assign(base.up, d.state.up), stats: Object.assign(base.stats, d.state.stats) });
+        try { world = DQ.World.unpack(d.world); } catch (e) {
+          // Dünya oxunmadısa irəliləyiş qalır, yalnız şaxta təzələnir
+          console.warn('world reset', e); world = null; state.px = DQ.HOME_X; state.py = DQ.SURF - 9;
+        }
+      }
+      this.game = new DQ.Game(state, world);
+    }
+    save() {
+      if (this.noSave) return;
+      this.game.s.last = Date.now();
+      this.write(KEY, { state: this.game.s, world: this.game.world.pack() });
+    }
+    reset() {
+      try { localStorage.removeItem(KEY); } catch (e) { /* yaddaş bağlıdırsa silinəcək heç nə yoxdur */ }
+      this.game = new DQ.Game();
+      this.view.cam.set = false;
+      this.ui.seen = {};
+      this.settings(false);
+      this.ui.open(null);
+      this.save();
+    }
+
+    offline() {
+      const g = this.game, away = g.s.last ? Math.min(OFFLINE_MAX, (Date.now() - g.s.last) / 1000) : 0;
+      if (away < 20) return;
+      const n = g.furnace(away);
+      const machines = g.simulateFactories(away);
+      if (n && this.menu.page) this.made = n; // menyuda bildiriş görünmür, oyuna girəndə deyilir
+      else if (n) this.ui.toast(DQ.t('e_offline', n), 'good');
+      if (machines) this.ui.toast(DQ.t('e_factoryOffline', machines), 'good');
+    }
+
+    // Menyudan və ya ayarlardan oyuna
+    start() {
+      this.menu.go(null);
+      this.settings(false);
+      this.last = 0;
+      if (this.made) { this.ui.toast(DQ.t('e_offline', this.made), 'good'); this.made = 0; }
+    }
+    toMenu() {
+      this.save();
+      this.ui.open(null);
+      this.menu.go('main');
+      this.settings(true);
+    }
+    exit() {
+      this.save();
+      window.close(); // brauzer icazə verməsə, vidalaşma səhifəsi qalır
+      this.menu.go('bye');
+    }
+
+    applySettings() {
+      DQ.lang = this.set.lang;
+      this.sound.sfx = this.set.sfx; this.sound.music = this.set.music;
+      this.sound.volumes();
+      this.write(KEY_SET, this.set);
+    }
+    settings(on) { this.paused = on; this.drag = null; this.keys = {}; this.ui.modal(); } // musiqi susmur: seçilən mahnı dərhal eşidilsin
+
+    input() {
+      const c = document.getElementById('game');
+      c.addEventListener('pointerdown', e => {
+        if (this.drag || (e.pointerType === 'mouse' && e.button)) return;
+        this.drag = { id: e.pointerId, mouse: e.pointerType === 'mouse', x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY };
+        try { c.setPointerCapture(e.pointerId); } catch (err) { /* göstərici artıq buraxılıb */ }
+        if (this.ui.tab) this.ui.open(null);
+      });
+      c.addEventListener('pointermove', e => {
+        const d = this.drag;
+        if (!d || d.id !== e.pointerId) return;
+        d.x1 = e.clientX; d.y1 = e.clientY;
+        if (!d.mouse) { // çubuq barmağın arxasınca gəlir ki, istiqaməti dəyişmək asan olsun
+          const dx = d.x1 - d.x0, dy = d.y1 - d.y0, n = Math.hypot(dx, dy);
+          if (n > 60) { d.x0 += dx * (1 - 60 / n); d.y0 += dy * (1 - 60 / n); }
+        }
+      });
+      const up = e => { if (this.drag && this.drag.id === e.pointerId) this.drag = null; };
+      c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+      c.addEventListener('contextmenu', e => e.preventDefault());
+
+      window.addEventListener('pointerdown', () => { this.sound.unlock(); this.menu.keys = false; }, true);
+      window.addEventListener('keydown', e => {
+        this.sound.unlock();
+        this.menu.keys = true;
+        if (this.menu.page) {
+          if (e.code === 'Escape') this.menu.back();
+          if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { this.menu.move(e.code === 'ArrowDown' ? 1 : -1); e.preventDefault(); }
+          return;
+        }
+        if (e.code === 'Escape') { if (this.ui.tab) this.ui.open(null); else this.settings(!this.paused); return; }
+        if (/^Arrow|^Key[WASD]$/.test(e.code) && e.target.tagName !== 'INPUT') { this.keys[e.code] = true; e.preventDefault(); }
+      });
+      window.addEventListener('keyup', e => { this.keys[e.code] = false; });
+      window.addEventListener('blur', () => { this.keys = {}; this.drag = null; });
+      window.addEventListener('resize', () => { this.view.resize(); this.menu.resize(); });
+      window.addEventListener('pagehide', () => this.save());
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) { this.save(); this.sound.pause(true); this.drag = null; this.keys = {}; }
+        else { this.offline(); this.last = 0; this.sound.pause(false); }
+      });
+    }
+
+    direction() {
+      const k = this.keys;
+      let x = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0);
+      let y = (k.ArrowDown || k.KeyS ? 1 : 0) - (k.ArrowUp || k.KeyW ? 1 : 0);
+      const d = this.drag;
+      if (d && d.mouse) { // siçan: qazıcı göstəriciyə tərəf gedir
+        const v = this.view, p = v.toScreen(this.game.s.px, this.game.s.py);
+        x = d.x1 - p[0] / v.dpr; y = d.y1 - p[1] / v.dpr;
+        const n = Math.hypot(x, y), k2 = Math.min(1, Math.max(0, n - 8) / 45);
+        x = n ? x / n * k2 : 0; y = n ? y / n * k2 : 0;
+      } else if (d) {
+        x = d.x1 - d.x0; y = d.y1 - d.y0;
+        const n = Math.hypot(x, y), k2 = Math.min(1, Math.max(0, n - 6) / 34);
+        x = n ? x / n * k2 : 0; y = n ? y / n * k2 : 0;
+      } else if (x && y) { x *= Math.SQRT1_2; y *= Math.SQRT1_2; }
+      return { x, y };
+    }
+
+    frame(now) {
+      const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : DQ.DT;
+      this.last = now;
+      const g = this.game;
+      const scene = { song: this.set.song, menu: !!this.menu.page, day: DQ.dayTime(this.set.day, g.s.play) };
+      if (scene.menu) { this.menu.frame(dt); this.sound.frame(g, dt, false, scene); this.heard = null; return; }
+      if (!this.paused) {
+        this.acc = Math.min(this.acc + dt, 5 * DQ.DT);
+        while (this.acc >= DQ.DT) { this.acc -= DQ.DT; this.step(); }
+        this.saveT += dt;
+        if (this.saveT > 12) { this.saveT = 0; this.save(); }
+      }
+      this.view.draw(g, this.paused ? 0 : dt, {
+        day: scene.day,
+        stick: this.drag && !this.drag.mouse ? this.drag : null,
+        guide: g.s.fuel < g.st.fuel * 0.35 || g.cargoCount >= g.st.cargo || (g.s.tut === 2),
+        // geniş ekranda baza paneli sağdadır: kamera binaları solda saxlayır
+        camSide: g.docked && window.innerWidth >= 640 && window.innerWidth > window.innerHeight ? 210 * this.view.dpr / this.view.cell : 0,
+        camShift: g.docked && window.innerHeight > window.innerWidth ? (this.ui.tab ? 36 : 12) : 0,
+      });
+      this.ui.frame(dt);
+      this.sound.frame(g, dt, !this.paused, scene);
+      const song = this.sound.playing;
+      if (song && song !== this.heard) { this.heard = song; if (!this.paused) this.ui.toast('♪ ' + DQ.t('song_' + song)); }
+    }
+
+    step() {
+      const g = this.game, s = g.s;
+      const hadFuel = s.fuel > 0;
+      g.update(this.direction());
+      if (hadFuel && s.fuel <= 0) this.ui.toast(DQ.t('e_empty'), 'warn');
+      if (s.tut === 0 && g.depth > 2) s.tut = 1;
+      else if (s.tut === 1 && g.cargoCount >= 8) s.tut = 2;
+      else if (s.tut < 3 && g.docked && Object.keys(s.store).length) s.tut = 3;
+      else if (s.tut === 3 && s.money > 0) s.tut = 4;
+
+      const list = g.events;
+      if (!list.length) return;
+      g.events = [];
+      for (const e of list) {
+        this.view.event(e, g); this.sound.event(e); this.ui.event(e);
+        if (this.set.vibro && navigator.vibrate) {
+          if (e.type === 'level') navigator.vibrate(40);
+          else if (e.type === 'unlock') navigator.vibrate([45, 35, 90]);
+          else if (e.type === 'boom') navigator.vibrate([80, 40, 160]);
+        }
+        if (e.type === 'home') this.view.cam.set = false;
+        if (e.type === 'dock' || e.type === 'quota' || e.type === 'layer' || e.type === 'chest' || e.type === 'daily') this.saveT = 99;
+      }
+    }
+  }
+
+  DQ.App = App;
+  window.addEventListener('DOMContentLoaded', () => { DQ.app = new App(); });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));
+})(globalThis.DQ = globalThis.DQ || {});
