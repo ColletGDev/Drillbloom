@@ -17,6 +17,8 @@
       this.drag = null;
       this.acc = 0; this.last = 0; this.saveT = 0;
       this.load();
+      this.dayValue = DQ.dayTime(this.set.day, this.game.s.play);
+      this.dayTransition = null;
       this.view = new DQ.Renderer(document.getElementById('game'));
       this.view.onSound = type => this.sound.event({ type });
       this.ui = new DQ.UI(this);
@@ -100,6 +102,23 @@
       this.sound.volumes();
       this.write(KEY_SET, this.set);
     }
+    changeDay(mode) {
+      const menuPlay = this.menu && this.menu.page ? this.menu.time * 2 : 0;
+      const target = DQ.dayTime(mode, this.game.s.play + menuPlay);
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this.set.day = mode;
+      this.dayTransition = reduced ? null : { from: this.dayValue, to: target, elapsed: 0, duration: 2.4 };
+      if (reduced) this.dayValue = target;
+      this.applySettings();
+    }
+    displayDay(target, dt) {
+      const transition = this.dayTransition;
+      if (!transition) return (this.dayValue = target);
+      transition.elapsed = Math.min(transition.duration, transition.elapsed + dt);
+      this.dayValue = DQ.blendDay(transition.from, transition.to, transition.elapsed / transition.duration);
+      if (transition.elapsed >= transition.duration) this.dayTransition = null;
+      return this.dayValue;
+    }
     settings(on) { this.paused = on; this.drag = null; this.keys = {}; this.ui.modal(); } // musiqi susmur: seçilən mahnı dərhal eşidilsin
 
     input() {
@@ -167,8 +186,10 @@
       const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : DQ.DT;
       this.last = now;
       const g = this.game;
-      const scene = { song: this.set.song, menu: !!this.menu.page, day: DQ.dayTime(this.set.day, g.s.play) };
-      if (scene.menu) { this.menu.frame(dt); this.sound.frame(g, dt, false, scene); this.heard = null; return; }
+      const menu = !!this.menu.page;
+      const dayPlay = g.s.play + (menu ? (this.menu.time + dt) * 2 : 0);
+      const scene = { song: this.set.song, menu, day: this.displayDay(DQ.dayTime(this.set.day, dayPlay), dt) };
+      if (scene.menu) { this.menu.frame(dt, scene.day); this.sound.frame(g, dt, false, scene); this.heard = null; return; }
       if (!this.paused) {
         this.acc = Math.min(this.acc + dt, 5 * DQ.DT);
         while (this.acc >= DQ.DT) { this.acc -= DQ.DT; this.step(); }

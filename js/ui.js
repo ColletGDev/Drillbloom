@@ -27,7 +27,6 @@
       $('gear').onclick = () => app.settings(true);
       $('mapbtn').innerHTML = icon('map');
       $('mapbtn').onclick = () => this.open(this.tab === 'quota' ? null : 'quota');
-      $('rescue').onclick = () => this.confirm('rescue', 'rescueAsk', 'rescue', () => app.game.home('rescue'));
       $('dock').onclick = $('sheet').onclick = e => {
         const b = e.target.closest('[data-act]');
         if (b && !b.disabled) this.act(b.dataset.act, b.dataset.id);
@@ -127,9 +126,18 @@
       else if (a === 'skin') s.skin = id;
       else if (a === 'travel') { this.travel(+id); return; }
       else if (a === 'resume') this.app.settings(false);
+      else if (a === 'returnHome') {
+        this.confirm('returnhome', 'rescueAsk', 'rescue', () => {
+          g.home('rescue');
+          this.app.settings(false);
+          this.app.save();
+        });
+        return;
+      }
       else if (a === 'lang') { this.app.set.lang = id; this.app.applySettings(); this.texts(); this.panel(); }
       else if (a === 'song') { this.app.set.song = id; this.app.applySettings(); }
-      else if (a === 'day') { this.app.set.day = id; this.app.applySettings(); this.panel(); }
+      else if (a === 'settingsSection') { this.settingsSection = id; this.panel(); return; }
+      else if (a === 'day') { this.app.changeDay(id); this.panel(); }
       else if (a === 'vibro') { this.app.set.vibro = !this.app.set.vibro; this.app.applySettings(); this.panel(); }
       else if (a === 'mainmenu') { this.app.toMenu(); return; }
       this.dock(); this.render();
@@ -174,7 +182,6 @@
       this.set('vignette', s.hull < st.hull * 0.5 && g.inLava ? 'burn' : low ? 'low' : orderUrgent ? 'urgent' : '', (e, v) => { e.className = v; });
       this.set('fuelrow', low, (e, v) => e.classList.toggle('warn', v));
       this.set('cargorow', g.cargoCount >= st.cargo, (e, v) => e.classList.toggle('warn', v));
-      this.set('rescue', g.docked, (e, v) => { e.hidden = v; });
       this.set('mapbtn', g.docked, (e, v) => { e.hidden = !v; }); // xəritə yalnız bazada açılır
       this.set('base', g.docked, (e, v) => { e.classList.toggle('show', v); if (!v) this.open(null); else this.dock(); });
 
@@ -256,13 +263,21 @@
       const canGive = !g.s.quotaDone && q.some(x => x.have > 0 && x.done < x.need);
       const btn = (id, label, dot) =>
         `<button data-act="tab" data-id="${id}" class="tab${this.tab === id ? ' on' : ''}">${icon(id)}<span>${label}</span>${dot ? '<i class="dot"></i>' : ''}</button>`;
+      const tabs = [
+        btn('store', t('store')),
+        btn('shop', t('shop'), canShop),
+        btn('furnace', t('furnaceTab'), g.canBuy('furnace') && !g.s.up.furnace),
+        btn('quota', g.s.quotaDone ? t('quota') + ' ✓' : t('quota') + ' ' + Math.floor(done / need * 100) + '%', canGive || g.s.quotaDone),
+        btn('expedition', t('expedition'), g.s.expedition.active),
+        btn('factory', t('factory'), g.s.machines.length > 0),
+        btn('town', t('town'), g.s.town.houses > 0),
+      ];
       const o = g.s.order, ready = g.orderReady();
       $('dock').innerHTML = (o ? `<button data-act="order" class="ticket${ready ? ' ready' : ''}" ${ready ? '' : 'disabled'}>${icon('order')}
         <span class="grow"><small>${t(ready ? 'orderGive' : 'order')} <i data-live="order"></i></small><span class="wants">${this.wants(o)}</span></span><b class="n">${DQ.money(o.pay)}</b></button>` : '') +
         `<button data-act="sellall" class="sellall" ${g.sellable() ? '' : 'disabled'}><span>${t('sellAll')}</span><b class="n" data-live="all">${DQ.money(g.sellable())}</b></button>` +
-        `<nav>${btn('store', t('store'))}${btn('shop', t('shop'), canShop)}` +
-        `${btn('furnace', t('furnaceTab'), g.canBuy('furnace') && !g.s.up.furnace)}` +
-        `${btn('quota', g.s.quotaDone ? t('quota') + ' ✓' : t('quota') + ' ' + Math.floor(done / need * 100) + '%', canGive || g.s.quotaDone)}${btn('expedition', t('expedition'), g.s.expedition.active)}${btn('factory', t('factory'), g.s.machines.length > 0)}${btn('town', t('town'), g.s.town.houses > 0)}</nav>`;
+        `<nav><div class="dock-row">${tabs.slice(0, 4).join('')}</div>` +
+        `<div class="dock-row secondary">${tabs.slice(4).join('')}</div></nav>`;
       this.sig = this.signature();
       this.live();
     }
@@ -543,8 +558,9 @@
         return;
       }
       m.hidden = !on;
-      m.innerHTML = on ? `<div class="card" role="dialog" aria-label="${t('settings')}"><h2>${t('settings')}</h2>
+      m.innerHTML = on ? `<div class="card settings-card" role="dialog" aria-label="${t('settings')}"><h2>${t('settings')}</h2>
         ${this.settingsRows()}
+        ${!this.app.game.docked ? `<button id="returnhome" class="return-home" data-act="returnHome">${icon('home')}<span>${t('rescue')}</span></button>` : ''}
         <button class="wide" data-act="resume">${t('resume')}</button>
         <button class="wide flat" data-act="mainmenu">${t('mainMenu')}</button></div>` : '';
     }
@@ -556,14 +572,23 @@
       const slider = key => `<label>${name(key === 'sfx' ? 'sound' : 'music', key)}<input type="range" name="${key}" min="0" max="100" value="${Math.round(s[key] * 100)}"></label>`;
       const pick = (i, key, list, now, label) => `<label>${name(i, key)}${inMenu ? `<button class="pickl" type="button" data-go="${key}s">${label(now)}</button>`
         : `<select name="${key}">${list.map(v => `<option value="${v}"${v === now ? ' selected' : ''}>${label(v)}</option>`).join('')}</select>`}</label>`;
-      return `${slider('sfx')}${slider('music')}${pick('music', 'song', DQ.SONG_LIST, s.song, v => t('song_' + v))}${pick('globe', 'lang', DQ.LANGS, DQ.lang, v => DQ.LANG_NAMES[v])}
-        ${navigator.vibrate ? `<label>${name('vibro', 'vibro')}<button data-act="vibro" class="switch${s.vibro ? ' on' : ''}" role="switch" aria-checked="${s.vibro}" aria-label="${t('vibro')}"><i></i></button></label>` : ''}
-        <div class="split"><span>${t('dayTime')}</span><em>${t('d_' + s.day)}</em></div>
-        <div class="seg">${DAYS.map(d => `<button data-act="day" data-id="${d}" class="${s.day === d ? 'on' : ''}" aria-pressed="${s.day === d}" aria-label="${t('d_' + d)}" title="${t('d_' + d)}">${icon('d_' + d)}</button>`).join('')}</div>
-        <form class="promo"><label for="promo">${t('promo')}</label>
+      const tabs = [['sound', 'sfx'], ['time', 'dayTime'], ['promo', 'promo']];
+      const active = this.settingsSection || 'sound';
+      const nav = `<nav class="settings-tabs" aria-label="${t('settings')}">${tabs.map(([id, key]) => `<button type="button" data-act="settingsSection" data-id="${id}" class="${active === id ? 'on' : ''}" aria-pressed="${active === id}">${t(key)}</button>`).join('')}</nav>`;
+      let content;
+      if (active === 'time') {
+        content = `<div class="split"><span>${t('dayTime')}</span><em>${t('d_' + s.day)}</em></div>
+          <div class="seg">${DAYS.map(d => `<button data-act="day" data-id="${d}" class="${s.day === d ? 'on' : ''}" aria-pressed="${s.day === d}" aria-label="${t('d_' + d)}" title="${t('d_' + d)}">${icon('d_' + d)}</button>`).join('')}</div>`;
+      } else if (active === 'promo') {
+        content = `<form class="promo"><label for="promo">${t('promo')}</label>
           <div><input id="promo" name="promo" type="text" placeholder="${t('promoHint')}" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
-          <button>${t('promoGo')}</button></div><p id="promobad" role="alert"></p></form>
-        <p class="note">${t('help')}</p>`;
+          <button>${t('promoGo')}</button></div><p id="promobad" role="alert"></p></form>`;
+      } else {
+        content = `${slider('sfx')}${slider('music')}${pick('music', 'song', DQ.SONG_LIST, s.song, v => t('song_' + v))}${pick('globe', 'lang', DQ.LANGS, DQ.lang, v => DQ.LANG_NAMES[v])}
+          ${navigator.vibrate ? `<label>${name('vibro', 'vibro')}<button data-act="vibro" class="switch${s.vibro ? ' on' : ''}" role="switch" aria-checked="${s.vibro}" aria-label="${t('vibro')}"><i></i></button></label>` : ''}
+          <p class="note">${t('help')}</p>`;
+      }
+      return `${nav}<div class="settings-content">${content}</div>`;
     }
 
     toast(msg, kind) {

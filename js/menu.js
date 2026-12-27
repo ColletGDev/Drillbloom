@@ -151,7 +151,7 @@
           <button class="save" data-go="continue">${headIcon(DQ.drillTier(s.lv), s.skin)}<span><b>${t('resume')}</b><small>${DQ.layerName(s.layer)}</small></span>
             <span class="facts"><i>${icon('drill')}${s.lv}</i><i class="n">${DQ.money(s.money)}</i></span></button>` + btn('new', 'newGame', 'item', 'newgame') + btn('main', 'back', 'item dim');
       } else if (this.page === 'settings') {
-        p.innerHTML = `<div class="card"><h2>${t('settings')}</h2>${this.app.ui.settingsRows(true)}</div>` + btn('main', 'back', 'item dim');
+        p.innerHTML = `<div class="card settings-card"><h2>${t('settings')}</h2>${this.app.ui.settingsRows(true)}</div>` + btn('main', 'back', 'item dim');
       } else if (this.page === 'langs') {
         p.innerHTML = `<h2>${t('lang')}</h2><div class="langs">${DQ.LANGS.map(l => `<button class="item${l === DQ.lang ? ' on' : ''}" lang="${l}" data-go="lang" data-id="${l}"><span>${DQ.LANG_NAMES[l]}</span></button>`).join('')}</div>` + btn('settings', 'back', 'item dim');
       } else if (this.page === 'songs') {
@@ -169,10 +169,10 @@
       c.width = W; c.height = H; c.style.width = W * k / dpr + 'px'; c.style.height = H * k / dpr + 'px';
     }
 
-    frame(dt) {
+    frame(dt, day) {
       this.time += dt;
       const app = this.app;
-      this.scene.draw(dt, DQ.dayTime(app.set.day, app.game.s.play + this.time * 2), app.game);
+      this.scene.draw(dt, day, app.game);
       this.logo.draw($('logo').getContext('2d'), this.time, calm ? 0 : Math.round(Math.sin(this.time * 1.1) * 1.5));
     }
   }

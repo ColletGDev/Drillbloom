@@ -86,15 +86,15 @@ test('ekspedisiya dərinləşdikcə mükafatı artırır və hər qatda güc se�
   assert.equal(g.startExpedition(), true);
   const firstSeed = g.world.seed;
   assert.equal(g.startExpedition(), false);
-  assert.equal(g.s.expedition.multiplier, 1);
-  assert.equal(g.s.expedition.pending.length, 2);
+  assert.equal(g.s.expedition.multiplier, 2);
+  assert.equal(g.s.expedition.pending.length, 3);
   assert.equal(g.chooseExpeditionPower(g.s.expedition.pending[0]), true);
   g.s.py = DQ.SURF + 45 * DQ.CPM; g.update({ x: 0, y: 0 });
   assert.equal(g.s.expedition.multiplier, 2);
   g.s.maxLayer = 1; g.s.quotaDone = true;
   assert.equal(g.goLayer(1), true);
   assert.notEqual(g.world.seed, firstSeed);
-  assert.equal(g.s.expedition.pending.length, 2);
+  assert.equal(g.s.expedition.pending.length, 3);
   const power = g.s.expedition.pending[0];
   assert.equal(g.chooseExpeditionPower(power), true);
   assert.equal(g.chooseExpeditionPower(power), false);
@@ -715,6 +715,12 @@ test('gün dövrü dolanır, ayarlarda sabitlənən vaxt dəyişmir', () => {
   for (let p = 0; p < 3 * DQ.DAY_SEC; p += 7) { const t = DQ.dayTime('auto', p); assert.ok(t >= 0 && t < 1); }
   assert.ok(Math.abs(DQ.dayTime('auto', 10) - DQ.dayTime('auto', 10 + DQ.DAY_SEC)) < 1e-9);
   for (const m of ['dawn', 'day', 'sunset', 'night']) assert.equal(DQ.dayTime(m, 5), DQ.dayTime(m, 500));
+});
+
+test('günəş vaxt seçimləri arasında dövrəvi və hamar hərəkət edir', () => {
+  assert.equal(DQ.blendDay(0.9, 0.1, 0), 0.9);
+  assert.ok(Math.abs(DQ.blendDay(0.9, 0.1, 0.5)) < 1e-9);
+  assert.ok(Math.abs(DQ.blendDay(0.9, 0.1, 1) - 0.1) < 1e-9);
 });
 
 test('menyu düyməsinin üslubu filiz ikonlarına toxunmur', () => {
