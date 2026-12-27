@@ -200,6 +200,10 @@
   DQ.DAY_SEC = 360;
   DQ.DAY_FIXED = { dawn: 0.07, day: 0.3, sunset: 0.512, night: 0.8 };
   DQ.dayTime = (mode, play) => (mode in DQ.DAY_FIXED ? DQ.DAY_FIXED[mode] : (0.47 + play / DQ.DAY_SEC) % 1);
+  DQ.blendDay = (from, to, progress) => {
+    const delta = (to - from + 1) % 1, p = Math.max(0, Math.min(1, progress));
+    return (from + delta * p * p * (3 - 2 * p)) % 1;
+  };
 
   // Hər yeni şaxtada mahnı dəyişir: qatın öz mahnısı (adı qatın açarı ilə eynidir), eyni qat təzələnəndə əlavələr
   const DEEP = ['abyss', 'magma', 'ice', 'core'];

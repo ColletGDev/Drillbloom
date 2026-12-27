@@ -150,6 +150,7 @@
       const { cols, rows, buf, pal, time } = this;
       const w = game.world, c = w.c, seen = w.seen, H = w.H, layer = w.layer;
       const px = game.s.px, py = game.s.py, R = game.st.light, R2 = R * R;
+      const potionGlow = game.s.effects.glow > 0;
       const flick = 0.985 + Math.sin(time * 11) * 0.015;
       this.glowMap(w, ox, oy);
       const { glow, gw } = this, amb = layer.open ? this.sky.amb : [1, 1, 1];
